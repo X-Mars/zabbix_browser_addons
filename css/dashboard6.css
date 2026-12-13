@@ -1,0 +1,18 @@
+/* 文件系统容量：森林绿 */
+.dashboard6-page {
+    --wall-bg: #0d2119;
+    --wall-panel: #182e24;
+    --wall-line: #345346;
+    --wall-muted: #b1cec0;
+    --wall-accent: #8ce5a9;
+    --wall-series-alt: #b9dc79;
+}
+
+.dashboard-screen-6 .wall-grid { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+.dashboard-screen-6 .wall-inventory { grid-column: 1; grid-row: 1; }
+.dashboard-screen-6 .wall-focus { grid-column: 2; grid-row: 1; }
+.dashboard-screen-6 .wall-insight { grid-column: 1 / -1; }
+
+@media (max-width: 760px) {
+    .dashboard-screen-6 .wall-inventory { order: -1; }
+}

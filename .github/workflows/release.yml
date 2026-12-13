@@ -1,0 +1,131 @@
+name: Package Zabbix Browser Extension
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+      archive: ${{ steps.package.outputs.archive }}
+      publish: ${{ steps.package.outputs.publish }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Run tests
+        run: npm test
+
+      - name: Package extension
+        id: package
+        shell: bash
+        env:
+          PREVIOUS_SHA: ${{ github.event.before }}
+        run: |
+          version=$(node -e '
+            const { version } = require("./manifest.json");
+            if (typeof version !== "string" || !/^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){0,3}$/.test(version)
+                || version.split(".").some(part => Number(part) > 65535) || !/[1-9]/.test(version)) {
+              throw new Error("Invalid extension version in manifest.json");
+            }
+            process.stdout.write(version);
+          ')
+          archive="zabbix_browser_addons-v${version}.zip"
+          output="$RUNNER_TEMP/$archive"
+          paths=(manifest.json background.js ./*.html css js assets/icons)
+          if [[ -d _locales ]]; then paths+=(_locales); fi
+          zip -qr "$output" "${paths[@]}" -x '*/.DS_Store'
+          unzip -tq "$output"
+
+          publish=false
+          if [[ "$PREVIOUS_SHA" =~ ^0+$ ]]; then
+            publish=true
+          elif previous_manifest=$(git show "$PREVIOUS_SHA:manifest.json" 2>/dev/null); then
+            publish=$(node -e '
+              const current = process.argv[1].split(".");
+              const previous = JSON.parse(process.argv[2]).version.split(".");
+              for (let i = 0; i < 4; i++) {
+                const difference = Number(current[i] ?? 0) - Number(previous[i] ?? 0);
+                if (difference) {
+                  console.log(difference > 0);
+                  process.exit(0);
+                }
+              }
+              console.log(false);
+            ' "$version" "$previous_manifest")
+          else
+            echo "::warning::Previous main manifest is unavailable. Only the Actions artifact will be uploaded."
+          fi
+
+          tagged_commit=$(git rev-parse --verify --quiet "refs/tags/v${version}^{commit}" || true)
+          if [[ "$publish" == true && -n "$tagged_commit" && "$tagged_commit" != "$GITHUB_SHA" ]]; then
+            echo "::warning::v${version} already points to $tagged_commit. Only the Actions artifact will be uploaded."
+            publish=false
+          fi
+
+          {
+            echo "version=$version"
+            echo "archive=$archive"
+            echo "path=$output"
+            echo "publish=$publish"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload ZIP to Actions
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ steps.package.outputs.path }}
+          archive: false
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    needs: package
+    if: needs.package.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: extension-release-${{ needs.package.outputs.version }}
+      cancel-in-progress: false
+
+    steps:
+      - name: Download ZIP
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.package.outputs.archive }}
+          skip-decompress: true
+
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.package.outputs.version }}
+          ARCHIVE: ${{ needs.package.outputs.archive }}
+        run: |
+          tag="v$VERSION"
+          if assets=$(gh release view "$tag" --json assets --jq '.assets[].name' 2>/dev/null); then
+            if grep -Fxq "$ARCHIVE" <<< "$assets"; then
+              echo "$tag already includes $ARCHIVE."
+              exit 0
+            fi
+            echo "::error::Release $tag already exists without $ARCHIVE."
+            exit 1
+          fi
+          gh release create "$tag" "$ARCHIVE" \
+            --target "$GITHUB_SHA" \
+            --title "Zabbix Dashboard $tag" \
+            --generate-notes

@@ -3,12 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <title data-i18n="pageTitle.settings">设置</title>
-    <link href="lib/css/tailwind.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css">
+    <link href="css/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <script src="js/core/i18n.js"></script>
-    <script src="js/core/api.js"></script>
-    <script src="js/core/settings.js"></script>
     <style>
         body {
             margin: 0;
@@ -101,7 +98,7 @@
     <div class="modal-content">
         <div class="modal-header">
             <h2 data-i18n="settings.title">设置</h2>
-            <button id="closeModal" class="close-btn">
+            <button id="closeModal" class="close-btn" data-i18n-aria-label="common.close">
                 <i class="fas fa-times"></i>
             </button>
         </div>
@@ -117,12 +114,12 @@
             <div class="form-group">
                 <label data-i18n="settings.refreshInterval">刷新间隔</label>
                 <select id="refreshInterval" class="form-select">
-                    <option value="5000">5秒</option>
-                    <option value="30000">30秒</option>
-                    <option value="60000">1分钟</option>
-                    <option value="300000" selected>5分钟</option>
-                    <option value="600000">10分钟</option>
-                    <option value="1800000">30分钟</option>
+                    <option value="5000" data-i18n="settings.intervals.5s">5秒</option>
+                    <option value="30000" data-i18n="settings.intervals.30s">30秒</option>
+                    <option value="60000" data-i18n="settings.intervals.1m">1分钟</option>
+                    <option value="300000" data-i18n="settings.intervals.5m" selected>5分钟</option>
+                    <option value="600000" data-i18n="settings.intervals.10m">10分钟</option>
+                    <option value="1800000" data-i18n="settings.intervals.30m">30分钟</option>
                 </select>
             </div>
         </div>
@@ -139,14 +136,11 @@
     </div>
     </div>
 
-        <script src="js/header.js"></script>
-        <script>
-            // 如果页面未加载其他主脚本，确保 header 能被注入
-            document.addEventListener('DOMContentLoaded', () => {
-                if (window.loadHeader) {
-                    loadHeader();
-                }
-            });
-        </script>
+    <script src="js/core/locales.js"></script>
+    <script src="js/core/i18n.js"></script>
+    <script src="js/core/utils.js"></script>
+    <script src="js/core/api.js"></script>
+    <script src="js/core/settings.js"></script>
+    <script src="js/components/header.js"></script>
     </body>
-</html> 
+</html>

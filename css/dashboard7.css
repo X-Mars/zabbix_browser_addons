@@ -1,0 +1,10 @@
+/* 网卡流量与误包：紫罗兰 */
+.dashboard7-page {
+    --wall-bg: #201630;
+    --wall-panel: #302341;
+    --wall-line: #534068;
+    --wall-muted: #cec0df;
+    --wall-accent: #c5a3ff;
+    --wall-series-alt: #80dce5;
+    --wall-focus-width: 1.9fr;
+}

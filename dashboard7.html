@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>网卡流量与误包 · Zabbix Dashboard</title>
+    <link rel="stylesheet" href="css/tailwind.min.css">
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="css/template-dashboard-common.css">
+    <link rel="stylesheet" href="css/dashboard7.css">
+</head>
+<body class="template-dashboard-page dashboard7-page">
+    <div id="header-container"></div>
+    <main class="template-wall dashboard-screen-7" id="templateWall">
+        <div class="wall-heading">
+            <div id="dashboardRefreshTime7" class="wall-refresh-time dashboard-refresh-time-7">
+                <span class="wall-clock" aria-hidden="true"></span>
+                <span id="wallUpdatedLabel" class="refresh-label">最后刷新</span>
+                <time id="wallUpdated" class="refresh-value">—</time>
+            </div>
+            <div class="wall-heading-title">
+                <h1 id="wallTitle" class="wall-title" data-i18n="templateScreens.interfaces">网卡流量与误包</h1>
+            </div>
+            <div class="wall-controls">
+                <button id="wallHelp" class="wall-tool" type="button" title="数据来源" aria-label="数据来源"
+                    aria-haspopup="dialog" aria-controls="wallHelpDialog">
+                    <span class="wall-help-mark" aria-hidden="true">?</span>
+                </button>
+                <button id="wallFullscreen" class="wall-tool wall-fullscreen" type="button" title="全屏显示" aria-label="全屏显示" hidden>
+                    <i class="fas fa-expand" aria-hidden="true"></i>
+                </button>
+            </div>
+        </div>
+        <p id="wallStatus" class="wall-status" role="status" hidden></p>
+        <div id="wallContent" class="wall-content" hidden>
+            <dl id="wallMetrics" class="wall-metrics"></dl>
+            <div class="wall-grid">
+                <section class="wall-panel wall-focus">
+                    <div class="wall-panel-header">
+                        <div>
+                            <h3 id="wallChartTitle"></h3>
+                            <p id="wallChartRange" class="wall-caption"></p>
+                        </div>
+                        <label class="wall-selection">
+                            <span id="wallTargetLabel"></span>
+                            <select id="wallTarget"></select>
+                        </label>
+                    </div>
+                    <div id="wallChart" class="wall-chart" role="img" aria-labelledby="wallChartTitle"></div>
+                    <p id="wallChartNote" class="wall-caption wall-chart-note" role="status" hidden></p>
+                </section>
+                <section class="wall-panel wall-insight">
+                    <div class="wall-panel-header">
+                        <h3 id="wallInsightTitle"></h3>
+                        <p id="wallInsightHint" class="wall-caption"></p>
+                    </div>
+                    <div id="wallInsight"></div>
+                </section>
+                <section class="wall-panel wall-inventory">
+                    <div class="wall-panel-header">
+                        <h3 id="wallTableTitle"></h3>
+                        <p id="wallTableHint" class="wall-caption"></p>
+                    </div>
+                    <div id="wallTable" class="wall-table-scroll"></div>
+                </section>
+            </div>
+        </div>
+        <dialog id="wallHelpDialog" class="wall-help-dialog" aria-labelledby="wallHelpTitle">
+            <div class="wall-help-heading">
+                <h2 id="wallHelpTitle"></h2>
+                <form method="dialog">
+                    <button id="wallHelpClose" class="wall-tool" type="submit" title="关闭" aria-label="关闭" autofocus>×</button>
+                </form>
+            </div>
+            <div class="wall-help-body">
+                <section aria-labelledby="wallHelpTemplatesTitle">
+                    <h3 id="wallHelpTemplatesTitle"></h3>
+                    <ul id="wallHelpTemplates"></ul>
+                </section>
+                <section aria-labelledby="wallSourcesTitle">
+                    <h3 id="wallSourcesTitle"></h3>
+                    <dl id="wallSources"></dl>
+                </section>
+                <p id="wallSourcesHint" class="wall-caption"></p>
+            </div>
+        </dialog>
+    </main>
+    <div id="settingsContainer"></div>
+    <script src="js/lib/echarts.min.js"></script>
+    <script src="js/core/locales.js"></script>
+    <script src="js/core/i18n.js"></script>
+    <script src="js/core/api.js"></script>
+    <script src="js/core/settings.js"></script>
+    <script src="js/components/header.js"></script>
+    <script src="js/core/base-dashboard.js"></script>
+    <script src="js/core/template-screen-data.js"></script>
+    <script src="js/components/template-dashboard.js"></script>
+    <script src="js/pages/dashboard7.js"></script>
+</body>
+</html>

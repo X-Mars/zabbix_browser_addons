@@ -1,5 +1,6 @@
-class DashboardScreen {
+class DashboardScreen extends BaseDashboard {
     constructor() {
+        super();
         this.charts = {};
         this.data = {
             hosts: [],
@@ -10,57 +11,17 @@ class DashboardScreen {
         this.refreshInterval = null;
     }
 
-    async getSettings() {
-        return new Promise((resolve, reject) => {
-            chrome.storage.sync.get(['apiUrl', 'apiToken', 'refreshInterval', 'zabbixVersion'], (result) => {
-                if (chrome.runtime.lastError) {
-                    reject(chrome.runtime.lastError);
-                } else {
-                    resolve(result);
-                }
-            });
-        });
-    }
-
     async initialize() {
-        // 应用国际化
-        this.applyI18n();
-        
+        this.applyI18n('pageTitle.screen1');
         await this.fetchData();
         this.initializeCharts();
         await this.startAutoRefresh();
         this.initWindowResize();
-        // 初始化时显示首次加载时间
-        this.updateLastRefreshTime();
+        this.updateLastRefreshTime('dashboardRefreshTime', 'dashboard1.lastRefresh');
     }
 
-    // 应用国际化
     applyI18n() {
-        document.title = i18n.t('pageTitle.screen1');
-        
-        // 查找所有带有 data-i18n 属性的元素并应用翻译
-        const elementsToTranslate = document.querySelectorAll('[data-i18n]');
-        elementsToTranslate.forEach(element => {
-            const key = element.getAttribute('data-i18n');
-            if (key) {
-                if (element.tagName === 'INPUT' && element.type === 'submit') {
-                    element.value = i18n.t(key);
-                } else {
-                    element.textContent = i18n.t(key);
-                }
-            }
-        });
-    }
-
-    initWindowResize() {
-        // 窗口大小改变时重绘所有图表
-        window.addEventListener('resize', () => {
-            Object.values(this.charts).forEach(chart => {
-                if (chart && typeof chart.resize === 'function') {
-                    chart.resize();
-                }
-            });
-        });
+        super.applyI18n('pageTitle.screen1');
     }
 
     async fetchData() {
@@ -231,7 +192,7 @@ class DashboardScreen {
             // 总告警数量 = 活动告警 + 已恢复告警
             const totalAlertsInSlot = activeAlertsInSlot + resolvedAlertsInSlot;
             
-            timeSlots.push(slotTime.toLocaleDateString(i18n.currentLang === 'zh' ? 'zh-CN' : 'en-US', { 
+            timeSlots.push(slotTime.toLocaleDateString(i18n.locale, {
                 month: '2-digit', 
                 day: '2-digit' 
             }));
@@ -392,7 +353,7 @@ class DashboardScreen {
             // 总告警数量 = 活动告警 + 已恢复告警
             const totalAlertsInSlot = activeAlertsInSlot + resolvedAlertsInSlot;
             
-            timeSlots.push(slotTime.toLocaleDateString(i18n.currentLang === 'zh' ? 'zh-CN' : 'en-US', { 
+            timeSlots.push(slotTime.toLocaleDateString(i18n.locale, {
                 month: '2-digit', 
                 day: '2-digit' 
             }));
@@ -563,11 +524,11 @@ class DashboardScreen {
             
             let timeText = '';
             if (timeDiff < 60) {
-                timeText = i18n.t('dashboard1.timeFormat.minutesAgo').replace('{minutes}', timeDiff);
+                timeText = i18n.t('dashboard1.timeFormat.minutesAgo', { minutes: timeDiff });
             } else if (timeDiff < 1440) {
-                timeText = i18n.t('dashboard1.timeFormat.hoursAgo').replace('{hours}', Math.floor(timeDiff / 60));
+                timeText = i18n.t('dashboard1.timeFormat.hoursAgo', { hours: Math.floor(timeDiff / 60) });
             } else {
-                timeText = i18n.t('dashboard1.timeFormat.daysAgo').replace('{days}', Math.floor(timeDiff / 1440));
+                timeText = i18n.t('dashboard1.timeFormat.daysAgo', { days: Math.floor(timeDiff / 1440) });
             }
             
             // 获取严重性文本和颜色
@@ -591,7 +552,7 @@ class DashboardScreen {
             
             const row = document.createElement('tr');
             row.innerHTML = `
-                <td style="color: #a0aec0; font-size: 12px;">${alertTime.toLocaleString(i18n.currentLang === 'zh' ? 'zh-CN' : 'en-US', {
+                <td style="color: #a0aec0; font-size: 12px;">${alertTime.toLocaleString(i18n.locale, {
                     month: '2-digit',
                     day: '2-digit',
                     hour: '2-digit',
@@ -658,94 +619,20 @@ class DashboardScreen {
     }
 
     updateLastRefreshTime() {
-        // 等待一小段时间确保header已经加载
-        setTimeout(() => {
-            const now = new Date();
-            const timeString = now.toLocaleTimeString(i18n.currentLang === 'zh' ? 'zh-CN' : 'en-US', {
-                hour: '2-digit',
-                minute: '2-digit',
-                second: '2-digit',
-                hour12: false
-            });
-            
-            // 更新header中的刷新时间
-            if (window.headerInstance && typeof window.headerInstance.updateLastRefreshTime === 'function') {
-                window.headerInstance.updateLastRefreshTime();
-            } else {
-                // 如果全局header实例不存在，直接更新DOM元素
-                const lastRefreshElement = document.getElementById('lastRefreshTime');
-                if (lastRefreshElement) {
-                    lastRefreshElement.textContent = i18n.t('dashboard1.lastRefresh').replace('{time}', timeString);
-                }
-            }
-            
-            // 更新左上角的刷新时间显示
-            const dashboardRefreshTimeElement = document.getElementById('dashboardRefreshTime');
-            if (dashboardRefreshTimeElement) {
-                const refreshValueElement = dashboardRefreshTimeElement.querySelector('.refresh-value');
-                if (refreshValueElement) {
-                    refreshValueElement.textContent = timeString;
-                }
-            }
-        }, 100);
+        super.updateLastRefreshTime('dashboardRefreshTime', 'dashboard1.lastRefresh');
     }
 
     async startAutoRefresh() {
-        try {
-            const settings = await this.getSettings();
-            // 刷新间隔以毫秒为单位保存，默认为30秒
-            const refreshIntervalMs = parseInt(settings.refreshInterval, 10) || 30000;
-            
-            console.log(`Setting auto refresh interval to ${refreshIntervalMs/1000} seconds`);
-            
-            this.refreshInterval = setInterval(() => {
-                console.log('Auto refreshing dashboard data...');
-                this.fetchData();
-            }, refreshIntervalMs);
-        } catch (error) {
-            console.error('Failed to start auto refresh:', error);
-            // 如果获取设置失败，使用默认30秒间隔
-            this.refreshInterval = setInterval(() => {
-                console.log('Auto refreshing dashboard data (fallback)...');
-                this.fetchData();
-            }, 30000);
-        }
+        await super.startAutoRefresh(() => this.fetchData());
     }
 
     destroy() {
-        if (this.refreshInterval) {
-            clearInterval(this.refreshInterval);
-        }
-        Object.values(this.charts).forEach(chart => {
-            chart.dispose();
-        });
+        super.destroy();
     }
 }
 
-// 页面加载完成后初始化大屏
 document.addEventListener('DOMContentLoaded', async () => {
     console.log('Initializing dashboard...');
-    
-    // 等待header加载完成
-    let attempts = 0;
-    const maxAttempts = 50; // 最多等待5秒
-    
-    while (!window.headerInstance && attempts < maxAttempts) {
-        await new Promise(resolve => setTimeout(resolve, 100));
-        attempts++;
-    }
-    
-    const dashboard = new DashboardScreen();
-    await dashboard.initialize();
+    const dashboard = await initDashboardPage(DashboardScreen);
     console.log('Dashboard initialized successfully');
-    
-    // 将dashboard实例存储到全局，以便全屏管理器访问
-    window.dashboardInstance = dashboard;
-    
-    // 页面卸载时清理资源
-    window.addEventListener('beforeunload', () => {
-        if (window.dashboardInstance) {
-            window.dashboardInstance.destroy();
-        }
-    });
-}); 
+});

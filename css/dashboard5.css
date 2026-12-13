@@ -1,0 +1,10 @@
+/* ICMP 可达性：钴蓝 */
+.dashboard5-page {
+    --wall-bg: #0d1830;
+    --wall-panel: #162542;
+    --wall-line: #30476c;
+    --wall-muted: #b3c5e4;
+    --wall-accent: #8db7ff;
+    --wall-series-alt: #7de8d9;
+    --wall-focus-width: 1.65fr;
+}

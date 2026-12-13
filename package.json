@@ -1,10 +1,10 @@
 {
   "name": "zabbix_addons_new",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "description": "",
   "main": "generate_icons.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test"
   },
   "keywords": [],
   "author": "",

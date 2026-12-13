@@ -1371,7 +1371,10 @@ body {
     background: white;
     box-shadow: 0 2px 8px rgba(0,0,0,0.15);
     border-radius: 4px;
-    width: 120px;
+    width: max-content;
+    min-width: 160px;
+    max-height: calc(100vh - 84px);
+    overflow-y: auto;
     z-index: 1000;
     margin-top: 2px;
     text-align: center;
@@ -1379,6 +1382,7 @@ body {
     border: 1px solid #e4e7ed;
 }
 
+.dropdown.open .dropdown-menu,
 .dropdown:hover .dropdown-menu {
     display: block !important;  /* 使用 !important 确保悬浮时显示 */
 }
@@ -1427,7 +1431,7 @@ body {
 
 .stats-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
     gap: 15px;
 }
 
@@ -1456,8 +1460,14 @@ body {
 .stat-icon.status-critical { background: #ff4444; color: #fff; }
 .stat-icon.status-unknown { background: #666; color: #fff; }
 
-.stat-info {
+.stat-item .stat-icon {
+    flex-shrink: 0;
+}
+
+.stat-item .stat-info {
     flex: 1;
+    min-width: 0;
+    text-align: right;
 }
 
 .stat-number {

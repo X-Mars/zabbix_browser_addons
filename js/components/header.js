@@ -12,7 +12,7 @@ async function loadHeader() {
         <header class="header">
             <div class="header-content flex">
                 <div class="flex items-center">
-                    <img src="assets/zabbix.png" class="logo" alt="logo">
+                    <img src="assets/icons/zabbix.png" class="logo" alt="Zabbix" data-i18n-alt="common.logo">
                     <h1>Zabbix Dashboard</h1>
                 </div>
                 <nav class="navbar">
@@ -30,23 +30,28 @@ async function loadHeader() {
                                 <li><a href="dashboard2.html" id="nav-screen2"><span data-i18n="nav.screen2">资源监控大屏</span></a></li>
                                 <li><a href="dashboard3.html" id="nav-screen3"><span data-i18n="nav.screen3">综合监控大屏</span></a></li>
                                 <li><a href="dashboard4.html" id="nav-screen4"><span data-i18n="nav.screen4">服务可用性大屏</span></a></li>
+                                <li><a href="dashboard5.html" id="nav-screen5" data-i18n="templateScreens.icmp">ICMP 可达性</a></li>
+                                <li><a href="dashboard6.html" id="nav-screen6" data-i18n="templateScreens.storage">文件系统容量</a></li>
+                                <li><a href="dashboard7.html" id="nav-screen7" data-i18n="templateScreens.interfaces">网卡流量与误包</a></li>
+                                <li><a href="dashboard8.html" id="nav-screen8" data-i18n="templateScreens.mysql">MySQL 实例监控</a></li>
+                                <li><a href="dashboard9.html" id="nav-screen9" data-i18n="templateScreens.server">Zabbix 服务端健康</a></li>
                             </ul>
                         </li>
                     </ul>
                 </nav>
                 <div class="header-actions">
                     <div class="last-refresh">
-                        <span id="lastRefreshTime" data-i18n="settings.messages.lastRefresh"></span>
+                        <span id="lastRefreshTime">${i18n.t('settings.messages.lastRefresh', { time: '—' })}</span>
                     </div>
                     <a href="https://qm.qq.com/cgi-bin/qm/qr?k=a_y5qjuIfBYZHkhGg4JTZqGjTk3KUI5T&jump_from=webapi&authKey=qJpb8UQWFJcxKBdT/zq9kGBqiMxOm9k3TkfYeAtaVtHAbKbIfxMiGBolmP+aWa5b" target="_blank" class="icon-btn">
-                        <img width="32px" src="assets/qq.png" class="icon" />
+                        <img width="32px" src="assets/icons/qq.png" class="icon" data-i18n-alt="common.qqGroup" />
                     </a>
-                    <a href="https://github.com/X-Mars" target="_blank" class="icon-btn">
+                    <a href="https://github.com/X-Mars" target="_blank" class="icon-btn" data-i18n-aria-label="common.githubProfile">
                         <svg viewBox="0 0 24 24" width="24" height="24" class="icon">
                             <path fill="currentColor" d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
                         </svg>
                     </a>
-                    <button id="settingsBtn" class="icon-btn">
+                    <button id="settingsBtn" class="icon-btn" data-i18n-title="settings.title" data-i18n-aria-label="settings.title">
                         <svg viewBox="0 0 24 24" width="24" height="24" class="icon">
                             <path fill="currentColor" d="M24 13.616v-3.232l-2.869-1.02c-.198-.687-.472-1.342-.811-1.955l1.308-2.751-2.285-2.285-2.751 1.307c-.613-.339-1.268-.613-1.955-.811l-1.02-2.869h-3.232l-1.021 2.869c-.687.198-1.342.472-1.955.811l-2.751-1.308-2.285 2.285 1.308 2.752c-.339.613-.614 1.268-.811 1.955l-2.869 1.02v3.232l2.869 1.02c.198.687.472 1.342.811 1.955l-1.308 2.751 2.285 2.286 2.751-1.308c.613.339 1.268.613 1.955.811l1.021 2.869h3.232l1.02-2.869c.687-.198 1.342-.472 1.955-.811l2.751 1.308 2.285-2.286-1.308-2.751c.339-.613.614-1.268.811-1.955l2.869-1.02zm-12 2.384c-2.209 0-4-1.791-4-4s1.791-4 4-4 4 1.791 4 4-1.791 4-4 4z"/>
                         </svg>
@@ -65,7 +70,7 @@ async function loadHeader() {
         initializeSettings();
         
         // 初始化国际化
-        initializeI18n();
+        i18n.apply(headerContainer);
 
     } catch (error) {
         console.error('加载导航栏失败:', error);
@@ -105,6 +110,17 @@ function initializeNavigation() {
             document.getElementById('nav-screens')?.classList.add('active');
             document.getElementById('nav-screen4')?.classList.add('active');
             break;
+        case 'dashboard5.html':
+        case 'dashboard6.html':
+        case 'dashboard7.html':
+        case 'dashboard8.html':
+        case 'dashboard9.html': {
+            const link = document.getElementById('nav-screen' + currentPage.slice(9, -5));
+            document.getElementById('nav-screens')?.classList.add('active');
+            link?.classList.add('active');
+            link?.setAttribute('aria-current', 'page');
+            break;
+        }
     }
 }
 
@@ -126,17 +142,6 @@ function initializeDropdown() {
             }
         });
     }
-}
-
-// 初始化国际化
-function initializeI18n() {
-    // 应用所有 data-i18n 属性的翻译
-    document.querySelectorAll('[data-i18n]').forEach(element => {
-        const key = element.getAttribute('data-i18n');
-        if (typeof i18n !== 'undefined' && i18n.t) {
-            element.textContent = i18n.t(key);
-        }
-    });
 }
 
 function initializeSettings() {
@@ -178,7 +183,7 @@ function showSettingsModal() {
                         <p class="settings-header-desc" data-i18n="settings.description">配置 Zabbix 连接参数</p>
                     </div>
                 </div>
-                <button id="closeSettingsModal" class="settings-close-btn">
+                <button id="closeSettingsModal" class="settings-close-btn" data-i18n-aria-label="common.close">
                     <i class="fas fa-times"></i>
                 </button>
             </div>
@@ -199,7 +204,7 @@ function showSettingsModal() {
                     </label>
                     <div class="settings-input-wrapper">
                         <input type="password" id="apiToken" class="settings-form-control">
-                        <button type="button" class="settings-toggle-pwd" title="显示/隐藏">
+                        <button type="button" class="settings-toggle-pwd" data-i18n-title="settings.showToken" data-i18n-aria-label="settings.showToken">
                             <i class="fas fa-eye"></i>
                         </button>
                     </div>
@@ -210,12 +215,12 @@ function showSettingsModal() {
                         <span data-i18n="settings.refreshInterval">刷新间隔</span>
                     </label>
                     <select id="refreshInterval" class="settings-form-select">
-                        <option value="5000">5秒</option>
-                        <option value="30000">30秒</option>
-                        <option value="60000">1分钟</option>
-                        <option value="300000" selected>5分钟</option>
-                        <option value="600000">10分钟</option>
-                        <option value="1800000">30分钟</option>
+                        <option value="5000" data-i18n="settings.intervals.5s">5秒</option>
+                        <option value="30000" data-i18n="settings.intervals.30s">30秒</option>
+                        <option value="60000" data-i18n="settings.intervals.1m">1分钟</option>
+                        <option value="300000" data-i18n="settings.intervals.5m" selected>5分钟</option>
+                        <option value="600000" data-i18n="settings.intervals.10m">10分钟</option>
+                        <option value="1800000" data-i18n="settings.intervals.30m">30分钟</option>
                     </select>
                 </div>
             </div>
@@ -241,6 +246,7 @@ function showSettingsModal() {
 
     // 绑定关闭事件
     const modal = document.getElementById('settingsModal');
+    i18n.apply(modal);
     const overlay = modal.querySelector('.settings-modal-overlay');
     const closeBtn = modal.querySelector('#closeSettingsModal');
     
@@ -260,13 +266,12 @@ function showSettingsModal() {
         togglePwdBtn.addEventListener('click', () => {
             const pwdInput = modal.querySelector('#apiToken');
             const icon = togglePwdBtn.querySelector('i');
-            if (pwdInput.type === 'password') {
-                pwdInput.type = 'text';
-                icon.className = 'fas fa-eye-slash';
-            } else {
-                pwdInput.type = 'password';
-                icon.className = 'fas fa-eye';
-            }
+            const showToken = pwdInput.type === 'password';
+            pwdInput.type = showToken ? 'text' : 'password';
+            icon.className = showToken ? 'fas fa-eye-slash' : 'fas fa-eye';
+            const label = i18n.t(showToken ? 'settings.hideToken' : 'settings.showToken');
+            togglePwdBtn.title = label;
+            togglePwdBtn.setAttribute('aria-label', label);
         });
     }
 
@@ -275,10 +280,6 @@ function showSettingsModal() {
         window.initializeSettingsForm();
     }
 
-    // 应用国际化
-    if (window.i18n) {
-        window.i18n.apply();
-    }
 }
 
 // 关闭设置模态框

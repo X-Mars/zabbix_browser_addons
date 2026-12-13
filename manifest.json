@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
   "name": "Zabbix Dashboard",
-  "version": "4.2.0",
-  "description": "Zabbix dashboard",
+  "version": "5.0.0",
+  "description": "__MSG_extensionDescription__",
+  "default_locale": "en",
   "author": "火星小刘",
   "homepage_url": "https://github.com/X-Mars/zabbix_browser_addons",
   "permissions": [
@@ -16,16 +17,25 @@
   },
   "web_accessible_resources": [{
     "resources": [
-      "assets/icon16.png",
-      "assets/icon48.png",
-      "assets/icon128.png",
-      "assets/zabbix.png",
+      "assets/icons/icon16.png",
+      "assets/icons/icon48.png",
+      "assets/icons/icon128.png",
+      "assets/icons/zabbix.png",
       "css/tailwind.min.css",
+      "css/styles.css",
+      "css/dashboard-common.css",
+      "css/dashboard1.css",
+      "css/dashboard2.css",
+      "css/dashboard3.css",
+      "css/dashboard4.css",
+      "css/cmdb.css",
       "js/lib/echarts.min.js",
-      "js/lib/echarts.min.js.map",
-      "js/core/api.js",
+      "js/core/locales.js",
       "js/core/i18n.js",
+      "js/core/utils.js",
+      "js/core/api.js",
       "js/core/settings.js",
+      "js/core/base-dashboard.js",
       "js/components/header.js",
       "js/components/charts.js",
       "js/components/fullscreen.js",
@@ -44,19 +54,19 @@
     "matches": ["<all_urls>"]
   }],
   "action": {
-    "default_title": "Zabbix Monitor",
+    "default_title": "__MSG_toolbarTitle__",
     "default_icon": {
-      "16": "assets/zabbix.png",
-      "48": "assets/zabbix.png",
-      "128": "assets/zabbix.png"
+      "16": "assets/icons/zabbix.png",
+      "48": "assets/icons/zabbix.png",
+      "128": "assets/icons/zabbix.png"
     }
   },
   "background": {
     "service_worker": "background.js"
   },
   "icons": {
-    "16": "assets/zabbix.png",
-    "48": "assets/zabbix.png",
-    "128": "assets/zabbix.png"
+    "16": "assets/icons/zabbix.png",
+    "48": "assets/icons/zabbix.png",
+    "128": "assets/icons/zabbix.png"
   }
-} 
+}

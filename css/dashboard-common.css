@@ -1,0 +1,303 @@
+/* ============================
+   Dashboard 大屏公共样式
+   适用于 dashboard1-4
+   ============================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    overflow-x: hidden;
+}
+
+/* ====== 大屏主容器（需配合具体主题色变量） ====== */
+.dashboard-screen,
+.dashboard-screen-2,
+.dashboard-screen-3,
+.dashboard-screen-4 {
+    color: #fff;
+    height: 100vh;
+    width: 100vw;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+}
+
+.dashboard-screen::before,
+.dashboard-screen-2::before,
+.dashboard-screen-3::before,
+.dashboard-screen-4::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    pointer-events: none;
+    z-index: 0;
+}
+
+/* ====== 标题通用结构 ====== */
+.screen-title,
+.screen-title-2,
+.screen-title-3,
+.screen-title-4 {
+    text-align: center;
+    font-size: clamp(20px, 3vw, 32px);
+    font-weight: 700;
+    height: 40px;
+    flex-shrink: 0;
+    margin-bottom: 15px;
+    color: #ffffff;
+    position: relative;
+    z-index: 1;
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.screen-title::before, .screen-title::after,
+.screen-title-2::before, .screen-title-2::after,
+.screen-title-3::before, .screen-title-3::after,
+.screen-title-4::before, .screen-title-4::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    width: 35%;
+    height: 2px;
+    transform: translateY(-50%);
+    opacity: 0.8;
+}
+
+.screen-title::before, .screen-title-2::before,
+.screen-title-3::before, .screen-title-4::before {
+    left: 5%;
+}
+
+.screen-title::after, .screen-title-2::after,
+.screen-title-3::after, .screen-title-4::after {
+    right: 5%;
+}
+
+/* ====== 全屏按钮通用结构 ====== */
+.fullscreen-btn,
+.fullscreen-btn-2,
+.fullscreen-btn-3,
+.fullscreen-btn-4 {
+    position: fixed;
+    right: 24px;
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    font-size: 18px;
+    cursor: pointer;
+    z-index: 1000;
+    backdrop-filter: blur(20px);
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.fullscreen-btn:active,
+.fullscreen-btn-2:active,
+.fullscreen-btn-3:active,
+.fullscreen-btn-4:active {
+    transform: translateY(0);
+}
+
+.fullscreen-btn:hover,
+.fullscreen-btn-2:hover,
+.fullscreen-btn-3:hover,
+.fullscreen-btn-4:hover {
+    transform: translateY(-2px);
+}
+
+/* ====== 刷新时间通用结构 ====== */
+.dashboard-refresh-time,
+.dashboard-refresh-time-2,
+.dashboard-refresh-time-3,
+.dashboard-refresh-time-4 {
+    position: fixed;
+    left: 24px;
+    color: #ffffff;
+    font-size: 14px;
+    padding: 12px 16px;
+    border-radius: 12px;
+    backdrop-filter: blur(20px);
+    z-index: 1000;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 180px;
+}
+
+.dashboard-refresh-time .refresh-label,
+.dashboard-refresh-time-2 .refresh-label,
+.dashboard-refresh-time-3 .refresh-label,
+.dashboard-refresh-time-4 .refresh-label {
+    color: #a0a0a0;
+    font-size: 12px;
+}
+
+.dashboard-refresh-time .refresh-value,
+.dashboard-refresh-time-2 .refresh-value,
+.dashboard-refresh-time-3 .refresh-value,
+.dashboard-refresh-time-4 .refresh-value {
+    font-weight: 500;
+    font-size: 13px;
+}
+
+/* ====== 全屏模式调整 ====== */
+.dashboard-screen:fullscreen,
+.dashboard-screen:-webkit-full-screen,
+.dashboard-screen:-moz-full-screen,
+.dashboard-screen-3:fullscreen,
+.dashboard-screen-3:-webkit-full-screen,
+.dashboard-screen-3:-moz-full-screen {
+    padding: 16px;
+}
+
+.dashboard-screen.simulated-fullscreen,
+.dashboard-screen-3.simulated-fullscreen {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    z-index: 9999 !important;
+    padding: 16px;
+}
+
+/* ====== 加载状态 ====== */
+.loading-state {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 200px;
+    color: #a0a0a0;
+}
+
+.loading-spinner {
+    border: 3px solid rgba(255, 255, 255, 0.3);
+    border-top: 3px solid currentColor;
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    animation: spin 1s linear infinite;
+    margin-right: 15px;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* ====== 错误状态 ====== */
+.error-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 200px;
+    color: #ff6b6b;
+    text-align: center;
+}
+
+.error-state i {
+    font-size: 48px;
+    margin-bottom: 16px;
+    opacity: 0.7;
+}
+
+.error-message {
+    font-size: 16px;
+    margin-bottom: 8px;
+}
+
+.error-detail {
+    font-size: 12px;
+    color: #a0a0a0;
+}
+
+/* ====== 告警严重级别圆点（dashboard3/4 共用） ====== */
+.alert-severity-dot,
+.event-severity-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.alert-severity-dot.disaster,
+.event-severity-dot.disaster { background: #ff4d4f; box-shadow: 0 0 6px rgba(255, 77, 79, 0.5); }
+.alert-severity-dot.high,
+.event-severity-dot.high { background: #ff7a45; box-shadow: 0 0 6px rgba(255, 122, 69, 0.5); }
+.alert-severity-dot.average,
+.event-severity-dot.average { background: #ffa940; box-shadow: 0 0 6px rgba(255, 169, 64, 0.5); }
+.alert-severity-dot.warning,
+.event-severity-dot.warning { background: #ffc53d; box-shadow: 0 0 6px rgba(255, 197, 61, 0.5); }
+.alert-severity-dot.information,
+.event-severity-dot.information { background: #73d13d; box-shadow: 0 0 6px rgba(115, 209, 61, 0.5); }
+.alert-severity-dot.not-classified { background: #8c8c8c; }
+.event-severity-dot.resolved { background: #8c8c8c; }
+
+/* ====== 淡入动画 ====== */
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(30px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* ====== 滚动条美化（通用深色主题） ====== */
+::-webkit-scrollbar {
+    width: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: rgba(0, 0, 0, 0.1);
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    opacity: 0.8;
+}
+
+/* ====== 响应式基础 ====== */
+@media (max-width: 768px) {
+    .dashboard-screen,
+    .dashboard-screen-2,
+    .dashboard-screen-3,
+    .dashboard-screen-4 {
+        padding: 12px;
+    }
+
+    .screen-title,
+    .screen-title-2,
+    .screen-title-3,
+    .screen-title-4 {
+        font-size: 20px;
+        margin-bottom: 10px;
+    }
+}

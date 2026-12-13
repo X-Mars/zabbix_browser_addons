@@ -11,23 +11,24 @@
 - 快速查看 Zabbix 监控数据
 - 实时告警通知
 - 监控数据可视化展示
+- 「大屏展示」中的 ICMP 可达性、文件系统容量、网卡流量与误包、MySQL 实例监控和 Zabbix 服务端健康，自动读取 API Token 可见的官方模板监控项。已有模板正常采集即可使用。
 - 兼容环境：zabbix 6.0.48、zabbix 7.0.21、zabbix 7.4.6、zabbix 8.0.0 pre
 
 ## 项目截图
 
-![image](./assets/1.jpg)
-![image](./assets/cmdb.png)
-![image](./assets/10.png)
-![image](./assets/11.png)
-![image](./assets/12.png)
-![image](./assets/13.png)
+![image](./assets/screenshots/1.jpg)
+![image](./assets/screenshots/cmdb.png)
+![image](./assets/screenshots/10.png)
+![image](./assets/screenshots/11.png)
+![image](./assets/screenshots/12.png)
+![image](./assets/screenshots/13.png)
 
 ## 插件市场安装地址
 
 ### Chrome
 
 [https://chromewebstore.google.com/detail/zabbix-dashboard/kcnnfpddapjgflocpeojnobdolfaejaa](https://chromewebstore.google.com/detail/zabbix-dashboard/kcnnfpddapjgflocpeojnobdolfaejaa)
-  
+
 ### Edge
 
 [https://microsoftedge.microsoft.com/addons/detail/zabbix-dashboard/ccpgeajnamiengocljojcaapifmljiif](https://microsoftedge.microsoft.com/addons/detail/zabbix-dashboard/ccpgeajnamiengocljojcaapifmljiif)
@@ -49,7 +50,7 @@
 - **多语言支持增强**: 优化了国际化支持，提升了多语言环境下的用户体验
 - **删除了主机列表页面**: 为简化用户界面，移除了主机列表页面
 - **新增了 CMDB 页面**: 添加了 CMDB 页面
-  
+
 ### [3.0.4] - 2025-10-12
 
 #### 改进 / Improvements
@@ -68,8 +69,8 @@
 3. 开启"开发者模式"
 4. 点击"加载已解压的扩展程序"，选择项目目录
 
-![image](./assets/6.jpg)
-![image](./assets/7.jpg)
+![image](./assets/screenshots/6.jpg)
+![image](./assets/screenshots/7.jpg)
 
 ## 使用说明
 
@@ -82,8 +83,8 @@
 
 2. 点击浏览器工具栏的插件图标即可使用
 
-![image](./assets/8.jpg)
-![image](./assets/9.jpg)
+![image](./assets/screenshots/8.jpg)
+![image](./assets/screenshots/9.jpg)
 
 ### 功能使用
 
@@ -92,6 +93,10 @@
 - 数据图表：可视化展示监控数据
 - 设置中心：个性化配置选项
 
+### 界面语言
+
+插件自动跟随浏览器界面语言。中文地区使用简体中文词库，英文地区使用英文词库。浏览器界面语言不受支持时，会继续检查浏览器的首选语言列表，均不受支持时使用英文。更改浏览器语言后，重新打开插件页面即可生效。
+
 ## 项目结构
 
 ## 开发指南
@@ -99,6 +104,12 @@
 1. 克隆项目
 2. 按照安装方法加载插件
 3. 修改代码后刷新插件即可
+
+添加语言时，在 `js/core/locales.js` 中按现有键添加对应的语言词库（如 `fr` 或 `pt-BR`），并在 `_locales/<语言>/messages.json` 中添加扩展描述和工具栏提示。缺少的页面译文会逐项回退到英文。
+
+### 自动打包与发布
+
+每次推送到 `main` 后，GitHub Actions 会运行测试，并把 `zabbix_browser_addons-v<版本号>.zip` 上传到该次运行的 Artifacts。版本号取自 `manifest.json`。当版本号高于推送前的 `main` 版本时，工作流还会将 ZIP 附到同版本的 GitHub Release。
 
 ## 许可证
 

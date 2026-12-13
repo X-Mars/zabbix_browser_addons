@@ -1,0 +1,10 @@
+/* MySQL 实例监控：赭金 */
+.dashboard8-page {
+    --wall-bg: #281d13;
+    --wall-panel: #382a1d;
+    --wall-line: #624c35;
+    --wall-muted: #dac5aa;
+    --wall-accent: #ffcb78;
+    --wall-series-alt: #9fd0c1;
+    --wall-focus-width: 1.7fr;
+}

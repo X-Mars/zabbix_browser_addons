@@ -1,22 +1,4 @@
-// CMDB 页面脚本 - 分页版本，优化大规模主机场景性能
-// 安全翻译工具函数
-function safeTranslate(key, zhFallback = '', enFallback = '') {
-    try {
-        if (typeof i18n !== 'undefined' && i18n.t) {
-            const translation = i18n.t(key);
-            if (translation && translation !== key) {
-                return translation;
-            }
-        }
-        const currentLang = (typeof i18n !== 'undefined' && i18n.currentLang) ? i18n.currentLang : 'zh';
-        return currentLang === 'en' ? (enFallback || zhFallback) : zhFallback;
-    } catch (e) {
-        console.warn(`Translation failed for key: ${key}`, e);
-        const currentLang = (typeof i18n !== 'undefined' && i18n.currentLang) ? i18n.currentLang : 'zh';
-        return currentLang === 'en' ? (enFallback || zhFallback) : zhFallback;
-    }
-}
-
+// CMDB 页面脚本
 class CMDBPage {
     constructor() {
         // ── 分页状态 ──
@@ -29,7 +11,7 @@ class CMDBPage {
         this.allHostIds = [];
         this.pageHosts = [];
         this.hostGroups = [];
-        this.globalStats = { totalCPU: 0, totalMemory: 0, activeHosts: 0 };
+        this.globalStats = { totalCPU: 0, totalMemory: 0, totalGroups: 0, activeHosts: 0 };
 
         // ── 排序 / 定时器 ──
         this.currentSort = { column: null, direction: 'asc' };
@@ -39,6 +21,8 @@ class CMDBPage {
 
         // ── API 实例缓存 ──
         this._api = null;
+        this.requestId = 0;
+        this.isLoading = false;
 
         this.init();
     }
@@ -48,36 +32,24 @@ class CMDBPage {
     // ══════════════════════════════════════
 
     async init() {
-        this.initI18n();
         this.bindEvents();
-        await this.loadData();
-        this.startAutoRefresh();
-
         if (chrome && chrome.storage && chrome.storage.onChanged) {
             chrome.storage.onChanged.addListener(this.onStorageChangeHandler);
         }
-        window.addEventListener('beforeunload', () => this.stopAutoRefresh());
-    }
-
-    initI18n() {
-        document.querySelectorAll('[data-i18n]').forEach(el => {
-            const key = el.getAttribute('data-i18n');
-            el.textContent = i18n.t(key);
+        window.addEventListener('beforeunload', () => {
+            this.stopAutoRefresh();
+            clearTimeout(this.searchTimeout);
+            this.requestId++;
+            chrome.storage.onChanged?.removeListener(this.onStorageChangeHandler);
         });
-        document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
-            const key = el.getAttribute('data-i18n-placeholder');
-            el.placeholder = i18n.t(key);
-        });
-        document.querySelectorAll('[data-i18n-title]').forEach(el => {
-            const key = el.getAttribute('data-i18n-title');
-            const translated = i18n.t(key);
-            if (translated && translated !== key) el.title = translated;
-        });
+        await this.loadData();
+        this.startAutoRefresh();
     }
 
     bindEvents() {
         // 搜索框防抖
         document.getElementById('searchInput').addEventListener('input', () => {
+            this.requestId++;
             clearTimeout(this.searchTimeout);
             this.searchTimeout = setTimeout(() => {
                 this.currentPage = 1;
@@ -85,17 +57,12 @@ class CMDBPage {
             }, 300);
         });
 
-        // 分组筛选
-        document.getElementById('groupFilter').addEventListener('change', () => {
-            this.currentPage = 1;
-            this.loadData();
-        });
-
-        // 接口类型筛选
-        document.getElementById('interfaceFilter').addEventListener('change', () => {
-            this.currentPage = 1;
-            this.loadData();
-        });
+        for (const filterId of ['groupFilter', 'interfaceFilter', 'tagFilter']) {
+            document.getElementById(filterId).addEventListener('change', () => {
+                this.currentPage = 1;
+                this.loadData();
+            });
+        }
 
         // 列排序
         document.querySelectorAll('.cmdb-table th.sortable').forEach(th => {
@@ -129,14 +96,19 @@ class CMDBPage {
         });
     }
 
-    async getApi() {
+    async getApi(requestId = this.requestId) {
         const settings = await this.getSettings();
+        if (requestId !== this.requestId) return null;
         if (!settings.apiUrl || !settings.apiToken) {
+            this._api = null;
             window.settingsManager?.showDialog();
             return null;
         }
-        if (!this._api || this._api.url !== settings.apiUrl) {
-            this._api = new ZabbixAPI(settings.apiUrl, atob(settings.apiToken), settings.zabbixVersion);
+        const token = atob(settings.apiToken);
+        const version = settings.zabbixVersion || null;
+        if (!this._api || this._api.url !== settings.apiUrl || this._api.token !== token || this._configuredVersion !== version) {
+            this._api = new ZabbixAPI(settings.apiUrl, token, version);
+            this._configuredVersion = version;
         }
         return this._api;
     }
@@ -150,10 +122,24 @@ class CMDBPage {
     //  主数据加载流程（分页架构）
     // ══════════════════════════════════════
 
-    async loadData() {
+    async loadData({ pageOnly = false, refreshTags = false } = {}) {
+        clearTimeout(this.searchTimeout);
+        this.searchTimeout = null;
+        const requestId = ++this.requestId;
+        const searchTerm = (document.getElementById('searchInput')?.value || '').trim();
+        const groupId = document.getElementById('groupFilter')?.value || '';
+        const interfaceType = document.getElementById('interfaceFilter')?.value || '';
+        const tagSelect = document.getElementById('tagFilter');
+        const pageSize = this.pageSize;
+        const requestedPage = this.currentPage;
+        this.isLoading = true;
+
         try {
-            const api = await this.getApi();
-            if (!api) return;
+            const api = await this.getApi(requestId);
+            if (!api || requestId !== this.requestId) return;
+            const selectedTag = this.loadedApi === api ? (tagSelect?.value || '') : '';
+            const filters = JSON.stringify([searchTerm, groupId, interfaceType, selectedTag]);
+            this.showTableLoading();
 
             // 确保版本检测完成
             if (!api.zabbixVersion && api.detectVersion) {
@@ -162,47 +148,58 @@ class CMDBPage {
                 }
             }
 
-            this.showTableLoading();
+            if (requestId !== this.requestId) return;
+            const reuseHostIds = pageOnly && this.loadedApi === api && this.loadedFilters === filters;
+            const allHostIds = reuseHostIds ? this.allHostIds
+                : await this.getFilteredHostIds(api, searchTerm, groupId, interfaceType, selectedTag);
+            if (requestId !== this.requestId) return;
 
-            const searchTerm = (document.getElementById('searchInput')?.value || '').trim();
-            const groupId = document.getElementById('groupFilter')?.value || '';
-            const interfaceType = document.getElementById('interfaceFilter')?.value || '';
+            const totalPages = Math.max(1, Math.ceil(allHostIds.length / pageSize));
+            const currentPage = Math.min(Math.max(1, requestedPage), totalPages);
+            const offset = (currentPage - 1) * pageSize;
+            const pageHostIds = allHostIds.slice(offset, offset + pageSize);
 
-            // 步骤1: 轻量查询获取所有匹配的 hostid（只返回 hostid，不查监控项）
-            this.allHostIds = await this.getFilteredHostIds(api, searchTerm, groupId, interfaceType);
-            this.totalCount = this.allHostIds.length;
-            this.totalPages = Math.max(1, Math.ceil(this.totalCount / this.pageSize));
-            if (this.currentPage > this.totalPages) this.currentPage = this.totalPages;
-
-            // 步骤2: 并行加载 —— 主机分组 + 当前页完整数据 + 全局统计
-            const offset = (this.currentPage - 1) * this.pageSize;
-            const pageHostIds = this.allHostIds.slice(offset, offset + this.pageSize);
-
-            const [hostGroups, pageHosts, globalStats] = await Promise.all([
-                api.getHostGroups(),
+            const loadTags = tagSelect && (refreshTags || this.tagOptionsApi !== api);
+            const [hostGroups, pageHosts, globalStats, tagOptions] = await Promise.all([
+                reuseHostIds ? this.hostGroups : api.getHostGroups(),
                 pageHostIds.length > 0 ? this.getPageHostsWithItems(api, pageHostIds) : [],
-                this.computeGlobalStats(api, this.allHostIds)
+                reuseHostIds ? this.globalStats : this.computeGlobalStats(api, allHostIds),
+                loadTags ? this.getHostTagOptions(api).catch(error => {
+                    console.warn('CMDB: Failed to load host tags:', error);
+                    return null;
+                }) : null
             ]);
+            if (requestId !== this.requestId) return;
 
+            if (tagOptions) {
+                this.updateTagFilter(tagSelect, tagOptions, selectedTag);
+                this.tagOptionsApi = api;
+            } else if (tagSelect && this.loadedApi !== api) {
+                this.updateTagFilter(tagSelect, [], '');
+            }
+            this.loadedApi = api;
+            this.loadedFilters = filters;
+            this.allHostIds = allHostIds;
+            this.totalCount = allHostIds.length;
+            this.totalPages = totalPages;
+            this.currentPage = currentPage;
             this.hostGroups = hostGroups;
             this.pageHosts = pageHosts;
             this.globalStats = globalStats;
 
-            // 更新下拉并保持选中
-            this.updateGroupFilter(groupId);
-            const groupFilterEl = document.getElementById('groupFilter');
-            if (groupFilterEl && groupId) groupFilterEl.value = groupId;
-            const interfaceFilterEl = document.getElementById('interfaceFilter');
-            if (interfaceFilterEl && interfaceType) interfaceFilterEl.value = interfaceType;
-
-            this.updateStats();
+            if (!reuseHostIds) {
+                this.updateGroupFilter(groupId);
+                this.updateStats();
+                this.updateLastRefreshTime();
+            }
             this.renderTable();
             this.renderPagination();
-            this.updateLastRefreshTime();
-
         } catch (error) {
+            if (requestId !== this.requestId) return;
             console.error('加载CMDB数据失败:', error);
             this.showError();
+        } finally {
+            if (requestId === this.requestId) this.isLoading = false;
         }
     }
 
@@ -211,8 +208,9 @@ class CMDBPage {
     //  只查 hostid，支持名称 + IP 搜索
     // ══════════════════════════════════════
 
-    async getFilteredHostIds(api, search, groupId, interfaceType) {
-        const interfaceTypeMap = { 'agent': '1', 'snmp': '2', 'ipmi': '3', 'jmx': '4' };
+    async getFilteredHostIds(api, search, groupId, interfaceType, selectedTag) {
+        const targetType = { agent: '1', snmp: '2', ipmi: '3', jmx: '4' }[interfaceType];
+        const [tagName, tagValue] = selectedTag ? JSON.parse(selectedTag) : [];
 
         const baseParams = {
             output: ['hostid'],
@@ -221,11 +219,8 @@ class CMDBPage {
         };
 
         if (groupId) baseParams.groupids = [groupId];
-
-        // 如果有接口类型筛选，需要获取接口信息用于客户端过滤
-        if (interfaceType && interfaceTypeMap[interfaceType]) {
-            baseParams.selectInterfaces = ['type'];
-        }
+        if (targetType) baseParams.selectInterfaces = ['type'];
+        if (selectedTag) Object.assign(baseParams, this.hostTagFields());
 
         const allHostIds = new Map(); // hostid -> host object
 
@@ -269,21 +264,48 @@ class CMDBPage {
             }
         }
 
-        // 接口类型过滤
-        let result = [];
-        if (interfaceType && interfaceTypeMap[interfaceType]) {
-            const targetType = interfaceTypeMap[interfaceType];
-            for (const [hostid, host] of allHostIds) {
-                const interfaces = host.interfaces || [];
-                if (interfaces.some(iface => iface.type === targetType)) {
-                    result.push(hostid);
-                }
-            }
-        } else {
-            result = [...allHostIds.keys()];
-        }
+        return [...allHostIds.values()]
+            .filter(host => !targetType || host.interfaces?.some(iface => String(iface.type) === targetType))
+            .filter(host => !selectedTag || this.getHostTags(host).some(({ tag, value }) =>
+                tag === tagName && (value ?? '') === tagValue))
+            .map(host => host.hostid);
+    }
 
-        return result;
+    hostTagFields() {
+        return { selectTags: ['tag', 'value'], selectInheritedTags: ['tag', 'value'] };
+    }
+
+    getHostTags(host) {
+        return [...(host.tags || []), ...(host.inheritedTags || [])];
+    }
+
+    async getHostTagOptions(api) {
+        const hosts = await api.request('host.get', {
+            output: ['hostid'],
+            ...this.hostTagFields()
+        });
+        const options = new Map();
+        const display = text => text === text.trim() ? text : JSON.stringify(text);
+        for (const host of hosts) {
+            for (const { tag, value } of this.getHostTags(host)) {
+                const tagValue = value ?? '';
+                const label = tagValue ? `${display(tag)}: ${display(tagValue)}`
+                    : i18n.t('cmdb.emptyTagValue', { tag: display(tag) });
+                options.set(JSON.stringify([tag, tagValue]), label);
+            }
+        }
+        return [...options].sort((a, b) => a[1].localeCompare(b[1], i18n.locale));
+    }
+
+    updateTagFilter(select, options, selectedTag) {
+        const newOptions = options.map(([value, label]) => new Option(label, value));
+        const previousOption = select.selectedOptions[0];
+        if (selectedTag && previousOption?.value === selectedTag && !options.some(([value]) => value === selectedTag)) {
+            // 若标签已从 Zabbix 删除，仍显示当前筛选，直到用户清除。
+            newOptions.push(previousOption);
+        }
+        select.replaceChildren(select.options[0], ...newOptions);
+        select.value = selectedTag;
     }
 
     // ══════════════════════════════════════
@@ -607,7 +629,7 @@ class CMDBPage {
     // ══════════════════════════════════════
 
     async computeGlobalStats(api, allHostIds) {
-        const stats = { totalCPU: 0, totalMemory: 0, activeHosts: 0 };
+        const stats = { totalCPU: 0, totalMemory: 0, totalGroups: 0, activeHosts: 0 };
         if (!allHostIds || allHostIds.length === 0) return stats;
 
         try {
@@ -625,6 +647,7 @@ class CMDBPage {
                 api.request('host.get', {
                     output: ['hostid', 'status', 'maintenance_status'],
                     selectInterfaces: ['type', 'main', 'available'],
+                    [this.getGroupKey(api)]: ['groupid'],
                     hostids: allHostIds,
                 }).catch(e => { console.error('CMDB: Global active hosts failed:', e); return []; }),
             ]);
@@ -644,6 +667,8 @@ class CMDBPage {
             }
             stats.totalCPU = Object.values(cpuByHost).reduce((s, v) => s + v, 0);
             stats.totalMemory = Object.values(memByHost).reduce((s, v) => s + v, 0);
+            stats.totalGroups = new Set(hostsResult.flatMap(host =>
+                (host.hostgroups || host.groups || []).map(group => group.groupid))).size;
 
             // 统计活跃主机
             for (const host of hostsResult) {
@@ -666,27 +691,8 @@ class CMDBPage {
     //  分页切换（只重新加载当前页数据）
     // ══════════════════════════════════════
 
-    async onPageChange() {
-        try {
-            const api = await this.getApi();
-            if (!api) return;
-
-            this.totalPages = Math.max(1, Math.ceil(this.totalCount / this.pageSize));
-            if (this.currentPage > this.totalPages) this.currentPage = this.totalPages;
-            if (this.currentPage < 1) this.currentPage = 1;
-
-            const offset = (this.currentPage - 1) * this.pageSize;
-            const pageHostIds = this.allHostIds.slice(offset, offset + this.pageSize);
-
-            this.showTableLoading();
-            this.pageHosts = pageHostIds.length > 0 ? await this.getPageHostsWithItems(api, pageHostIds) : [];
-
-            this.renderTable();
-            this.renderPagination();
-        } catch (e) {
-            console.error('分页切换失败:', e);
-            this.showError();
-        }
+    onPageChange() {
+        return this.loadData({ pageOnly: true });
     }
 
     goToPage(page) {
@@ -728,7 +734,7 @@ class CMDBPage {
             }
             valA = String(valA || '');
             valB = String(valB || '');
-            return this.currentSort.direction === 'asc' ? valA.localeCompare(valB) : valB.localeCompare(valA);
+            return this.currentSort.direction === 'asc' ? valA.localeCompare(valB, i18n.locale) : valB.localeCompare(valA, i18n.locale);
         });
 
         this.renderTable();
@@ -743,13 +749,7 @@ class CMDBPage {
         document.getElementById('totalMemory').textContent = this.formatMemorySize(this.globalStats.totalMemory || 0);
         document.getElementById('totalHosts').textContent = this.totalCount;
 
-        const uniqueGroups = new Set();
-        if (Array.isArray(this.hostGroups)) {
-            this.hostGroups.forEach(g => {
-                if (g && g.groupid) uniqueGroups.add(g.groupid);
-            });
-        }
-        document.getElementById('totalGroups').textContent = uniqueGroups.size;
+        document.getElementById('totalGroups').textContent = this.globalStats.totalGroups || 0;
         document.getElementById('enabledHosts').textContent = this.globalStats.activeHosts || 0;
     }
 
@@ -1013,13 +1013,8 @@ class CMDBPage {
         if (!el) return;
         try {
             const now = new Date();
-            const timeStr = now.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
-            let template = (typeof i18n !== 'undefined' && i18n.t) ? i18n.t('settings.messages.lastRefresh') : null;
-            if (!template || template.indexOf('{time}') === -1) {
-                template = (typeof i18n !== 'undefined' && i18n.t) ? i18n.t('messages.lastRefreshTime') : null;
-            }
-            if (!template || template.indexOf('{time}') === -1) template = '最后刷新时间: {time}';
-            el.textContent = template.replace('{time}', timeStr);
+            const time = now.toLocaleTimeString(i18n.locale, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+            el.textContent = i18n.t('settings.messages.lastRefresh', { time });
         } catch (e) { console.warn('设置最后刷新时间失败', e); }
     }
 
@@ -1029,11 +1024,11 @@ class CMDBPage {
 
     async startAutoRefresh() {
         try {
-            this.stopAutoRefresh();
             const settings = await this.getSettings();
             const interval = Math.max(1000, parseInt(settings.refreshInterval, 10) || 300000);
-            this.refreshTimer = setInterval(async () => {
-                try { await this.loadData(); } catch (e) { console.warn('自动刷新失败', e); }
+            this.stopAutoRefresh();
+            this.refreshTimer = setInterval(() => {
+                if (!this.isLoading && !this.searchTimeout) this.loadData({ refreshTags: true });
             }, interval);
         } catch (e) { console.warn('启动自动刷新失败', e); }
     }
@@ -1048,6 +1043,7 @@ class CMDBPage {
     onStorageChange(changes, area) {
         if (area !== 'sync') return;
         if (changes.refreshInterval) this.startAutoRefresh();
+        if (changes.apiUrl || changes.apiToken || changes.zabbixVersion) this.loadData();
     }
 }
 
