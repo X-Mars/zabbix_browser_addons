@@ -240,23 +240,20 @@
 
 .bottom-content-section {
     display: grid;
-    grid-template-columns: 2fr 1fr;
-    gap: 15px;
+    grid-template-columns: minmax(0, 1fr);
     flex: 1;
     min-height: 200px;
     width: 100%;
 }
 
-.table-section,
-.distribution-section {
+.table-section {
     display: flex;
     flex-direction: column;
     height: 100%;
     min-height: 0;
 }
 
-.chart-card.table-card,
-.chart-card.distribution-card {
+.chart-card.table-card {
     flex: 1;
     height: 100%;
     min-height: 0;
@@ -344,7 +341,7 @@
 /* 表格容器 */
 .alert-table-container {
     flex: 1;
-    overflow-y: auto;
+    overflow: auto;
     border-radius: 8px;
     border: 1px solid rgba(0, 168, 255, 0.1);
     min-height: 0;
@@ -354,8 +351,7 @@
 .severity-card { border-left: 4px solid #ff4d4f; }
 .trend-card { border-left: 4px solid #00a8ff; }
 .status-card-2 { border-left: 4px solid #52c41a; }
-.distribution-card { border-left: 4px solid #ffa940; }
-.table-card { border-left: 4px solid #722ed1; flex: 1; height: 100%; }
+.table-card { border-left: 4px solid #722ed1; }
 
 /* 表格 */
 .pending-alerts-table {
@@ -425,12 +421,10 @@
     .top-data-section { grid-template-columns: repeat(2, 1fr); gap: 10px; }
     .top-charts-section { grid-template-columns: 1fr; flex: none; height: auto; }
     .top-charts-section .chart-card { height: 250px; }
-    .bottom-content-section { grid-template-columns: 1fr; flex: none; height: auto; }
-    .bottom-content-section .table-section,
-    .bottom-content-section .distribution-section { height: 300px; }
+    .bottom-content-section { flex: none; height: auto; }
+    .table-section { height: 300px; }
     .dashboard-screen { height: auto; min-height: 100vh; overflow-y: auto; }
     .main-grid-container { flex: none; }
-    .bottom-content-section { grid-template-columns: 1fr; gap: 20px; }
     .alert-table-container { height: 350px; }
 }
 
@@ -446,6 +440,5 @@
     .chart-card { padding: 12px; }
     .main-grid-container { gap: 10px; }
     .top-charts-section .chart-card { height: 200px; }
-    .bottom-content-section .table-section,
-    .bottom-content-section .distribution-section { height: 250px; }
+    .table-section { height: 250px; }
 }
