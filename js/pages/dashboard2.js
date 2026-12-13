@@ -1,5 +1,6 @@
-class ResourceMonitoringDashboard {
+class ResourceMonitoringDashboard extends BaseDashboard {
     constructor() {
+        super();
         this.api = null;
         this.charts = {};
         this.refreshInterval = null;
@@ -50,20 +51,7 @@ class ResourceMonitoringDashboard {
 
     // 应用国际化
     applyI18n() {
-        document.title = i18n.t('pageTitle.screen2');
-        
-        // 查找所有带有 data-i18n 属性的元素并应用翻译
-        const elementsToTranslate = document.querySelectorAll('[data-i18n]');
-        elementsToTranslate.forEach(element => {
-            const key = element.getAttribute('data-i18n');
-            if (key) {
-                if (element.tagName === 'INPUT' && element.type === 'submit') {
-                    element.value = i18n.t(key);
-                } else {
-                    element.textContent = i18n.t(key);
-                }
-            }
-        });
+        super.applyI18n('pageTitle.screen2');
     }
 
     async getApiInstance() {
@@ -81,18 +69,6 @@ class ResourceMonitoringDashboard {
             console.error('获取API实例失败:', error);
             return null;
         }
-    }
-
-    async getSettings() {
-        return new Promise((resolve, reject) => {
-            chrome.storage.sync.get(['apiUrl', 'apiToken', 'refreshInterval', 'zabbixVersion'], (result) => {
-                if (chrome.runtime.lastError) {
-                    reject(chrome.runtime.lastError);
-                } else {
-                    resolve(result);
-                }
-            });
-        });
     }
 
     initCharts() {
@@ -850,12 +826,20 @@ class ResourceMonitoringDashboard {
             
             const option = {
                 backgroundColor: 'transparent',
+                title: {
+                    show: cpuData.series.length === 0,
+                    text: i18n.t('dashboard2.messages.noHistoryData'),
+                    left: 'center',
+                    top: 'middle',
+                    textStyle: { color: '#a0a0a0', fontSize: 14 }
+                },
                 tooltip: {
                     trigger: 'axis',
                     backgroundColor: 'rgba(25, 25, 45, 0.95)',
                     borderColor: 'rgba(255, 140, 0, 0.3)',
                     textStyle: { color: '#fff' },
                     formatter: function(params) {
+                        if (!params.length) return '';
                         const time = new Date(params[0].value[0]);
                         const timeStr = time.toLocaleString('zh-CN', {
                             month: '2-digit',
@@ -867,9 +851,10 @@ class ResourceMonitoringDashboard {
                         let result = `<div style="font-weight: bold; margin-bottom: 8px;">${timeStr}</div>`;
                         params.forEach(param => {
                             const value = param.value[1];
+                            const displayValue = Number.isFinite(value) ? `${value.toFixed(1)}%` : '--';
                             result += `<div style="margin: 4px 0;">
                                 <span style="display:inline-block;margin-right:5px;border-radius:10px;width:10px;height:10px;background:${param.color};"></span>
-                                ${param.seriesName}: ${value.toFixed(1)}%
+                                ${param.seriesName}: ${displayValue}
                             </div>`;
                         });
                         return result;
@@ -920,7 +905,7 @@ class ResourceMonitoringDashboard {
                 series: cpuData.series
             };
 
-            this.charts.cpu.setOption(option);
+            this.charts.cpu.setOption(option, { replaceMerge: 'series' });
             console.log(`CPU图表更新完成，包含${cpuData.series.length}个数据系列`);
         } catch (error) {
             console.error('更新CPU图表失败:', error);
@@ -1185,6 +1170,13 @@ class ResourceMonitoringDashboard {
             
             const option = {
                 backgroundColor: 'transparent',
+                title: {
+                    show: memoryTrendData.series.length === 0,
+                    text: i18n.t('dashboard2.messages.noHistoryData'),
+                    left: 'center',
+                    top: 'middle',
+                    textStyle: { color: '#a0a0a0', fontSize: 14 }
+                },
                 tooltip: {
                     trigger: 'axis',
                     backgroundColor: 'rgba(25, 25, 45, 0.95)',
@@ -1195,9 +1187,11 @@ class ResourceMonitoringDashboard {
                         const time = new Date(params[0].axisValue).toLocaleString();
                         let result = `<div style="font-weight: bold; margin-bottom: 8px;">${time}</div>`;
                         params.forEach(param => {
+                            const value = param.value[1];
+                            const displayValue = Number.isFinite(value) ? `${value.toFixed(1)}%` : '--';
                             result += `<div style="margin: 4px 0;">
                                 <span style="display: inline-block; width: 10px; height: 10px; background: ${param.color}; border-radius: 50%; margin-right: 8px;"></span>
-                                ${param.seriesName}: ${param.value[1].toFixed(1)}%
+                                ${param.seriesName}: ${displayValue}
                             </div>`;
                         });
                         return result;
@@ -1257,7 +1251,7 @@ class ResourceMonitoringDashboard {
                 }))
             };
 
-            this.charts.memoryTrend.setOption(option);
+            this.charts.memoryTrend.setOption(option, { replaceMerge: 'series' });
         } catch (error) {
             console.error('更新内存趋势图表失败:', error);
             this.showChartError('memoryTrendChart', i18n.t('dashboard2.messages.cannotLoadMemoryTrend'));
@@ -1379,72 +1373,23 @@ class ResourceMonitoringDashboard {
         };
     }
     
-    // 生成聚合数据
     generateAggregatedData(allHistoryData) {
-        console.log('生成聚合CPU数据...');
-        
-        if (allHistoryData.length === 0) return [];
-        
-        // 收集所有时间点
-        const allTimePoints = new Map();
-        
-        allHistoryData.forEach(({ history }) => {
-            history.forEach(point => {
-                if (!allTimePoints.has(point.time)) {
-                    allTimePoints.set(point.time, []);
-                }
-                allTimePoints.get(point.time).push(point.value);
-            });
-        });
-        
-        // 计算每个时间点的平均值
-        const aggregatedData = [];
-        for (const [time, values] of allTimePoints) {
-            if (values.length > 0) {
-                const avgValue = values.reduce((sum, val) => sum + val, 0) / values.length;
-                aggregatedData.push({ time, value: parseFloat(avgValue.toFixed(1)) });
+        const buckets = new Map();
+        for (const { history } of allHistoryData) {
+            for (const { time, value } of history) {
+                if (!buckets.has(time)) buckets.set(time, { total: 0, count: 0 });
+                if (value == null) continue;
+                const bucket = buckets.get(time);
+                bucket.total += value;
+                bucket.count++;
             }
         }
-        
-        // 按时间排序
-        aggregatedData.sort((a, b) => a.time - b.time);
-        console.log(`生成聚合数据: ${aggregatedData.length}个点`);
-        
-        return aggregatedData;
-    }
-
-    // 生成聚合数据
-    generateAggregatedData(allHistoryData) {
-        console.log('生成聚合CPU数据...');
-        
-        if (allHistoryData.length === 0) return [];
-        
-        // 收集所有时间点
-        const allTimePoints = new Map();
-        
-        allHistoryData.forEach(({ history }) => {
-            history.forEach(point => {
-                if (!allTimePoints.has(point.time)) {
-                    allTimePoints.set(point.time, []);
-                }
-                allTimePoints.get(point.time).push(point.value);
-            });
-        });
-        
-        // 计算每个时间点的平均值
-        const aggregatedData = [];
-        for (const [time, values] of allTimePoints) {
-            if (values.length > 0) {
-                const avgValue = values.reduce((sum, val) => sum + val, 0) / values.length;
-                aggregatedData.push({ time, value: parseFloat(avgValue.toFixed(1)) });
-            }
-        }
-        
-        // 按时间排序
-        aggregatedData.sort((a, b) => a.time - b.time);
-        console.log(`生成聚合数据: ${aggregatedData.length}个点`);
-        
-        return aggregatedData;
+        return [...buckets.entries()]
+            .sort(([first], [second]) => first - second)
+            .map(([time, { total, count }]) => ({
+                time,
+                value: count ? total / count : null
+            }));
     }
 
     // 生成时间标签（24小时格式）
@@ -1461,235 +1406,39 @@ class ResourceMonitoringDashboard {
     }
 
     async getHostCpuHistory(host, hours = 24, cpuItems = null) {
-        try {
-            console.log(`=== 获取 ${host.name} 的CPU历史数据 ===`);
-            
-            // 1. 获取CPU utilization监控项（优先使用传入的items，缺省时再调用API）
-            if (!cpuItems) {
-                cpuItems = await this.api.getItems(host.hostid, 'CPU utilization');
-            }
-
-            if (!cpuItems || cpuItems.length === 0) {
-                console.warn(`主机 ${host.name} 没有CPU utilization监控项，跳过该主机`);
-                return []; // 返回空数组，该主机不会在趋势图中显示
-            }
-            
-            const cpuItem = cpuItems[0];
-            console.log(`使用监控项: ${cpuItem.name} (${cpuItem.key_})`);
-            
-            // 2. 获取最新值作为基准
-            const currentValue = parseFloat(cpuItem.lastvalue || 0);
-            console.log(`当前CPU使用率: ${currentValue.toFixed(1)}%`);
-            
-            // 3. 计算时间范围
-            const now = Math.floor(Date.now() / 1000);
-            const timeFrom = now - hours * 60 * 60; // 24小时前
-            
-            console.log(`查询时间范围: ${new Date(timeFrom * 1000).toLocaleString()} - ${new Date(now * 1000).toLocaleString()}`);
-            
-            // 4. 获取历史数据，使用正确的参数顺序：getHistory(itemId, valueType, timeFrom, timeTill, limit)
-            const history = await this.api.getHistory(cpuItem.itemid, 0, timeFrom, now, 2000);
-            console.log(`获取到历史数据: ${history.length} 条`);
-            
-            if (history.length === 0) {
-                console.warn(`主机 ${host.name} 没有历史数据，跳过该主机`);
-                return []; // 没有历史数据也不显示
-            }
-            
-            // 5. 转换数据格式并进行15分钟采样
-            const processedHistory = history.map(item => ({
-                time: parseInt(item.clock) * 1000,
-                value: parseFloat(item.value)
-            })).sort((a, b) => a.time - b.time);
-            
-            // 6. 进行15分钟采样
-            const sampledHistory = this.sampleDataByInterval(processedHistory, 15 * 60 * 1000); // 15分钟 = 15 * 60 * 1000毫秒
-            console.log(`15分钟采样后数据点: ${sampledHistory.length}个`);
-            
-            // 7. 数据分析和验证
-            const values = sampledHistory.map(item => item.value);
-            const minValue = Math.min(...values);
-            const maxValue = Math.max(...values);
-            const avgValue = values.reduce((sum, val) => sum + val, 0) / values.length;
-            const variationRange = maxValue - minValue;
-            
-            console.log(`数据分析:`);
-            console.log(`- 采样前数据点: ${processedHistory.length}`);
-            console.log(`- 采样后数据点: ${sampledHistory.length}`);
-            console.log(`- 值范围: ${minValue.toFixed(1)}% - ${maxValue.toFixed(1)}%`);
-            console.log(`- 平均值: ${avgValue.toFixed(1)}%`);
-            console.log(`- 变化幅度: ${variationRange.toFixed(1)}%`);
-            console.log(`- 数据质量: ${variationRange > 1 ? '有变化' : '相对平稳'}`);
-            
-            // 8. 时间分布检查
-            const firstTime = new Date(sampledHistory[0].time);
-            const lastTime = new Date(sampledHistory[sampledHistory.length - 1].time);
-            const timeSpan = (lastTime - firstTime) / (1000 * 60 * 60); // 小时
-            
-            console.log(`时间跨度: ${firstTime.toLocaleString()} - ${lastTime.toLocaleString()} (${timeSpan.toFixed(1)}小时)`);
-            
-            // 9. 样本数据展示
-            console.log('采样后数据 (前5个):', sampledHistory.slice(0, 5).map(d => 
-                `${new Date(d.time).toLocaleTimeString()}: ${d.value.toFixed(1)}%`
-            ));
-            console.log('采样后数据 (后5个):', sampledHistory.slice(-5).map(d => 
-                `${new Date(d.time).toLocaleTimeString()}: ${d.value.toFixed(1)}%`
-            ));
-            
-            // 10. 如果采样后数据太少，返回空数组（不显示该主机）
-            if (sampledHistory.length < 3) {
-                console.warn(`主机 ${host.name} 采样后数据点不足，跳过该主机`);
-                return [];
-            }
-            
-            return sampledHistory;
-            
-        } catch (error) {
-            console.error(`获取CPU历史数据失败:`, error);
-            return this.generateFallbackCpuData();
-        }
-    }
-    
-    // 生成回退CPU数据
-    generateFallbackCpuData(baseValue = 50) {
-        console.log(`生成CPU模拟数据，基准值: ${baseValue}%`);
-        const data = [];
-        const now = Date.now();
-        
-        for (let i = 0; i < 24; i++) {
-            const time = now - (23 - i) * 60 * 60 * 1000;
-            // 基于时间的变化模式：夜间低，白天高
-            const hour = new Date(time).getHours();
-            let value = baseValue;
-            
-            if (hour >= 2 && hour <= 6) {
-                value = baseValue * 0.3 + Math.random() * baseValue * 0.2; // 夜间较低
-            } else if (hour >= 9 && hour <= 17) {
-                value = baseValue * 0.8 + Math.random() * baseValue * 0.4; // 工作时间较高
-            } else {
-                value = baseValue * 0.5 + Math.random() * baseValue * 0.3; // 其他时间中等
-            }
-            
-            value = Math.max(1, Math.min(95, value)); // 限制在1-95%之间
-            data.push({ time, value: parseFloat(value.toFixed(1)) });
-        }
-        
-        console.log('生成24小时模拟CPU趋势，变化范围:', 
-            `${Math.min(...data.map(d => d.value)).toFixed(1)}% - ${Math.max(...data.map(d => d.value)).toFixed(1)}%`);
-        return data;
-    }
-    
-    // 增强历史数据
-    enhanceHistoryData(originalData, currentValue) {
-        if (originalData.length === 0) {
-            return this.generateFallbackCpuData(currentValue);
-        }
-        
-        console.log('增强历史数据以增加变化...');
-        const enhanced = originalData.map((item, index) => {
-            // 添加轻微的随机变化
-            const variation = (Math.random() - 0.5) * 3; // ±1.5%的变化
-            const newValue = Math.max(0.1, Math.min(99.9, item.value + variation));
-            return { ...item, value: parseFloat(newValue.toFixed(1)) };
-        });
-        
-        console.log('数据增强完成，新的变化范围:', 
-            `${Math.min(...enhanced.map(d => d.value)).toFixed(1)}% - ${Math.max(...enhanced.map(d => d.value)).toFixed(1)}%`);
-        return enhanced;
+        const items = cpuItems ?? await this.api.getItems(host.hostid, 'CPU utilization');
+        return this.getUsageHistory(items[0], hours);
     }
 
-    // 按指定时间间隔对数据进行采样
-    sampleDataByInterval(data, intervalMs, attempts = 0) {
-        if (data.length === 0) return [];
+    async getUsageHistory(item, hours, now = Math.floor(Date.now() / 1000)) {
+        if (!item) return [];
+        const valueType = Number(item.value_type ?? 0);
+        if (valueType !== 0 && valueType !== 3) return [];
 
-        console.log(`开始采样，原始数据: ${data.length}个点，目标间隔: ${intervalMs / 1000 / 60}分钟`);
+        const bucketSeconds = 15 * 60;
+        const start = now - hours * 3600;
+        const firstBucket = Math.floor(start / bucketSeconds) * bucketSeconds;
+        const rows = await this.api.getHistoryRange(item.itemid, valueType, start, now);
+        if (!rows.length) return [];
 
-        // 按时间排序确保数据顺序正确
-        const sortedData = [...data].sort((a, b) => a.time - b.time);
-
-        const sampledData = [];
-        let lastSampleTime = 0;
-
-        for (const point of sortedData) {
-            // 如果是第一个点，或者距离上次采样超过指定间隔
-            if (sampledData.length === 0 || point.time - lastSampleTime >= intervalMs) {
-                sampledData.push(point);
-                lastSampleTime = point.time;
-            }
+        const buckets = new Map();
+        for (const row of rows) {
+            const value = Number.parseFloat(row.value);
+            if (!Number.isFinite(value)) continue;
+            const time = Math.floor(Number(row.clock) / bucketSeconds) * bucketSeconds;
+            if (!buckets.has(time)) buckets.set(time, { total: 0, count: 0 });
+            const bucket = buckets.get(time);
+            bucket.total += value;
+            bucket.count++;
         }
+        if (!buckets.size) return [];
 
-        // 如果采样后点数太少，尝试逐步降低采样间隔，最多重试3次，防止在不同间隔之间来回切换
-        if (sampledData.length < 4 && intervalMs > 5 * 60 * 1000 && attempts < 3) {
-            const newInterval = Math.max(5 * 60 * 1000, Math.floor(intervalMs * 2 / 3));
-            console.log(`采样点太少(${sampledData.length}个)，降低到${newInterval / 1000 / 60}分钟间隔重新采样（尝试 ${attempts + 1}）`);
-            return this.sampleDataByInterval(data, newInterval, attempts + 1);
+        const history = [];
+        for (let time = firstBucket; time <= now; time += bucketSeconds) {
+            const bucket = buckets.get(time);
+            history.push({ time: time * 1000, value: bucket ? bucket.total / bucket.count : null });
         }
-
-        if (sampledData.length < 4 && attempts >= 3) {
-            console.log(`采样点仍然较少(${sampledData.length}个)，达到最大重试次数，使用当前采样结果`);
-        }
-
-        console.log(`采样完成: ${sortedData.length} -> ${sampledData.length}个点 (间隔 ${intervalMs / 1000 / 60}分钟, 尝试 ${attempts})`);
-        if (sampledData.length > 0) {
-            console.log(`采样数据时间范围: ${new Date(sampledData[0].time).toLocaleTimeString()} - ${new Date(sampledData[sampledData.length - 1].time).toLocaleTimeString()}`);
-        }
-
-        return sampledData;
-    }
-
-    // 分段获取完整历史数据
-    async getCompleteHistoryData(itemId, hours = 24) {
-        const endTime = Math.floor(Date.now() / 1000);
-        const startTime = Math.floor((Date.now() - hours * 60 * 60 * 1000) / 1000);
-        const allHistory = [];
-        
-        // 每次请求4小时的数据，确保不会超过limit
-        const segmentHours = 4;
-        const segmentDuration = segmentHours * 60 * 60; // 4小时的秒数
-        
-        console.log(`分段获取历史数据: ${hours}小时分为${Math.ceil(hours/segmentHours)}段`);
-        
-        for (let currentTime = startTime; currentTime < endTime; currentTime += segmentDuration) {
-            const segmentEnd = Math.min(currentTime + segmentDuration, endTime);
-            
-            console.log(`获取时间段: ${new Date(currentTime * 1000).toLocaleString()} - ${new Date(segmentEnd * 1000).toLocaleString()}`);
-            
-            try {
-                // 每段使用较小的limit，避免超限
-                const segmentHistory = await this.api.getHistory(itemId, 0, currentTime, segmentEnd, 1000);
-                console.log(`该时间段获取到 ${segmentHistory.length} 条数据`);
-                
-                if (segmentHistory && segmentHistory.length > 0) {
-                    allHistory.push(...segmentHistory);
-                }
-                
-                // 短暂延迟避免请求过快
-                await new Promise(resolve => setTimeout(resolve, 100));
-                
-            } catch (error) {
-                console.error(`获取时间段数据失败: ${new Date(currentTime * 1000).toLocaleString()}`, error);
-                // 继续下一段，不要因为一段失败而完全失败
-            }
-        }
-        
-        // 去重并排序
-        const uniqueHistory = this.deduplicateHistoryData(allHistory);
-        console.log(`分段获取完成，总数据: ${allHistory.length}条，去重后: ${uniqueHistory.length}条`);
-        
-        return uniqueHistory;
-    }
-
-    // 去重历史数据（基于时间戳）
-    deduplicateHistoryData(historyArray) {
-        const seen = new Set();
-        return historyArray.filter(item => {
-            const key = `${item.clock}_${item.value}`;
-            if (seen.has(key)) {
-                return false;
-            }
-            seen.add(key);
-            return true;
-        }).sort((a, b) => parseInt(a.clock) - parseInt(b.clock));
+        return history;
     }
 
     // 计算每小时平均值
@@ -2338,140 +2087,8 @@ class ResourceMonitoringDashboard {
     }
 
     async getHostMemoryHistory(host, hours = 24, memoryItems = null) {
-        try {
-            console.log(`=== 获取 ${host.name} 的内存历史数据 ===`);
-            
-            // 1. 获取Memory utilization监控项（优先使用传入的items）
-            if (!memoryItems) {
-                memoryItems = await this.api.getItems(host.hostid, 'Memory utilization');
-            }
-            if (!memoryItems || memoryItems.length === 0) {
-                console.warn(`主机 ${host.name} 没有Memory utilization监控项，跳过该主机`);
-                return []; // 返回空数组，该主机不会在趋势图中显示
-            }
-
-            const memoryItem = memoryItems[0];
-            console.log(`使用监控项: ${memoryItem.name} (${memoryItem.key_})`);
-            
-            // 2. 获取最新值作为基准
-            const currentValue = parseFloat(memoryItem.lastvalue || 0);
-            console.log(`当前内存使用率: ${currentValue.toFixed(1)}%`);
-            
-            // 3. 计算时间范围
-            const now = Math.floor(Date.now() / 1000);
-            const timeFrom = now - hours * 60 * 60; // 24小时前
-            
-            console.log(`查询时间范围: ${new Date(timeFrom * 1000).toLocaleString()} - ${new Date(now * 1000).toLocaleString()}`);
-            
-            // 4. 获取历史数据，使用正确的参数顺序：getHistory(itemId, valueType, timeFrom, timeTill, limit)
-            const history = await this.api.getHistory(memoryItem.itemid, 0, timeFrom, now, 2000);
-            console.log(`获取到内存历史数据: ${history.length} 条`);
-            
-            if (history.length === 0) {
-                console.warn(`主机 ${host.name} 没有内存历史数据，跳过该主机`);
-                return []; // 没有历史数据也不显示
-            }
-            
-            // 5. 转换数据格式并进行15分钟采样
-            const processedHistory = history.map(item => ({
-                time: parseInt(item.clock) * 1000,
-                value: parseFloat(item.value)
-            })).sort((a, b) => a.time - b.time);
-            
-            // 6. 进行15分钟采样
-            const sampledHistory = this.sampleDataByInterval(processedHistory, 15 * 60 * 1000); // 15分钟 = 15 * 60 * 1000毫秒
-            console.log(`15分钟采样后内存数据点: ${sampledHistory.length}个`);
-            
-            // 7. 数据分析和验证
-            const values = sampledHistory.map(item => item.value);
-            const minValue = Math.min(...values);
-            const maxValue = Math.max(...values);
-            const avgValue = values.reduce((sum, val) => sum + val, 0) / values.length;
-            const variationRange = maxValue - minValue;
-            
-            console.log(`内存数据分析:`);
-            console.log(`- 采样前数据点: ${processedHistory.length}`);
-            console.log(`- 采样后数据点: ${sampledHistory.length}`);
-            console.log(`- 值范围: ${minValue.toFixed(1)}% - ${maxValue.toFixed(1)}%`);
-            console.log(`- 平均值: ${avgValue.toFixed(1)}%`);
-            console.log(`- 变化幅度: ${variationRange.toFixed(1)}%`);
-            console.log(`- 数据质量: ${variationRange > 1 ? '有变化' : '相对平稳'}`);
-            
-            // 8. 时间分布检查
-            const firstTime = new Date(sampledHistory[0].time);
-            const lastTime = new Date(sampledHistory[sampledHistory.length - 1].time);
-            const timeSpan = (lastTime - firstTime) / (1000 * 60 * 60); // 小时
-            
-            console.log(`时间跨度: ${firstTime.toLocaleString()} - ${lastTime.toLocaleString()} (${timeSpan.toFixed(1)}小时)`);
-            
-            // 9. 样本数据展示
-            console.log('采样后内存数据 (前5个):', sampledHistory.slice(0, 5).map(d => 
-                `${new Date(d.time).toLocaleTimeString()}: ${d.value.toFixed(1)}%`
-            ));
-            console.log('采样后内存数据 (后5个):', sampledHistory.slice(-5).map(d => 
-                `${new Date(d.time).toLocaleTimeString()}: ${d.value.toFixed(1)}%`
-            ));
-            
-            // 10. 如果采样后数据太少，返回空数组（不显示该主机）
-            if (sampledHistory.length < 3) {
-                console.warn(`主机 ${host.name} 内存采样后数据点不足，跳过该主机`);
-                return [];
-            }
-            
-            return sampledHistory;
-            
-        } catch (error) {
-            console.error(`获取内存历史数据失败:`, error);
-            return []; // 出错时返回空数组，不显示该主机
-        }
-    }
-    
-    // 生成回退内存数据
-    generateFallbackMemoryData(baseValue = 60) {
-        console.log(`生成内存模拟数据，基准值: ${baseValue}%`);
-        const data = [];
-        const now = Date.now();
-        
-        for (let i = 0; i < 24; i++) {
-            const time = now - (23 - i) * 60 * 60 * 1000;
-            // 基于时间的变化模式：内存使用通常比CPU更稳定，但仍有波动
-            const hour = new Date(time).getHours();
-            let value = baseValue;
-            
-            if (hour >= 2 && hour <= 6) {
-                value = baseValue * 0.85 + Math.random() * baseValue * 0.1; // 夜间稍低
-            } else if (hour >= 9 && hour <= 17) {
-                value = baseValue * 0.95 + Math.random() * baseValue * 0.15; // 工作时间稍高
-            } else {
-                value = baseValue * 0.9 + Math.random() * baseValue * 0.1; // 其他时间中等
-            }
-            
-            value = Math.max(10, Math.min(95, value)); // 限制在10-95%之间
-            data.push({ time, value: parseFloat(value.toFixed(1)) });
-        }
-        
-        console.log('生成24小时模拟内存趋势，变化范围:', 
-            `${Math.min(...data.map(d => d.value)).toFixed(1)}% - ${Math.max(...data.map(d => d.value)).toFixed(1)}%`);
-        return data;
-    }
-    
-    // 增强内存历史数据
-    enhanceMemoryHistoryData(originalData, currentValue) {
-        if (originalData.length === 0) {
-            return this.generateFallbackMemoryData(currentValue);
-        }
-        
-        console.log('增强内存历史数据以增加变化...');
-        const enhanced = originalData.map((item, index) => {
-            // 内存变化通常比CPU小，添加较小的随机变化
-            const variation = (Math.random() - 0.5) * 2; // ±1%的变化
-            const newValue = Math.max(5, Math.min(99, item.value + variation));
-            return { ...item, value: parseFloat(newValue.toFixed(1)) };
-        });
-        
-        console.log('内存数据增强完成，新的变化范围:', 
-            `${Math.min(...enhanced.map(d => d.value)).toFixed(1)}% - ${Math.max(...enhanced.map(d => d.value)).toFixed(1)}%`);
-        return enhanced;
+        const items = memoryItems ?? await this.api.getItems(host.hostid, 'Memory utilization');
+        return this.getUsageHistory(items[0], hours);
     }
 
     async getAggregatedMemoryData(hosts, timeLabels) {
@@ -2669,36 +2286,10 @@ class ResourceMonitoringDashboard {
     }
 
     async startAutoRefresh() {
-        try {
-            const settings = await this.getSettings();
-            // 刷新间隔以毫秒为单位保存，默认为30秒
-            const refreshIntervalMs = parseInt(settings.refreshInterval, 10) || 30000;
-            
-            console.log(`Setting auto refresh interval to ${refreshIntervalMs/1000} seconds`);
-            
-            // 清除现有的刷新间隔
-            if (this.refreshInterval) {
-                clearInterval(this.refreshInterval);
-            }
-            
-            this.refreshInterval = setInterval(() => {
-                console.log('Auto refreshing dashboard data...');
-                this.loadDashboardData();
-                this.updateRefreshTime();
-            }, refreshIntervalMs);
-        } catch (error) {
-            console.error('Failed to start auto refresh:', error);
-            // 如果获取设置失败，使用默认30秒间隔
-            if (this.refreshInterval) {
-                clearInterval(this.refreshInterval);
-            }
-            
-            this.refreshInterval = setInterval(() => {
-                console.log('Auto refreshing dashboard data (fallback)...');
-                this.loadDashboardData();
-                this.updateRefreshTime();
-            }, 30000);
-        }
+        await super.startAutoRefresh(() => {
+            this.loadDashboardData();
+            this.updateRefreshTime();
+        });
     }
 
     // 初始化设置变化监听器
@@ -2750,49 +2341,12 @@ class ResourceMonitoringDashboard {
     }
 
     updateRefreshTime() {
-        // 等待一小段时间确保header已经加载
-        setTimeout(() => {
-            const now = new Date();
-            const timeString = now.toLocaleTimeString('zh-CN', {
-                hour: '2-digit',
-                minute: '2-digit',
-                second: '2-digit',
-                hour12: false
-            });
-            
-            // 更新header中的刷新时间
-            if (window.headerInstance && typeof window.headerInstance.updateLastRefreshTime === 'function') {
-                window.headerInstance.updateLastRefreshTime();
-            } else {
-                // 如果全局header实例不存在，直接更新DOM元素
-                const lastRefreshElement = document.getElementById('lastRefreshTime');
-                if (lastRefreshElement) {
-                    lastRefreshElement.textContent = i18n.t('dashboard2.messages.lastRefreshTime').replace('{time}', timeString);
-                }
-            }
-            
-            // 更新左上角的刷新时间显示
-            const dashboardRefreshTimeElement = document.getElementById('dashboardRefreshTime2');
-            if (dashboardRefreshTimeElement) {
-                const refreshValueElement = dashboardRefreshTimeElement.querySelector('.refresh-value');
-                if (refreshValueElement) {
-                    refreshValueElement.textContent = timeString;
-                }
-            }
-        }, 100);
+        super.updateLastRefreshTime('dashboardRefreshTime2', 'dashboard2.messages.lastRefreshTime');
     }
 
     destroy() {
-        // 清理资源
-        if (this.refreshInterval) {
-            clearInterval(this.refreshInterval);
-        }
-        
-        Object.values(this.charts).forEach(chart => {
-            if (chart) chart.dispose();
-        });
-        
         window.removeEventListener('resize', this.resizeHandler);
+        super.destroy();
     }
 
     // 测试方法：模拟大规模主机数据（仅用于开发测试）
@@ -2882,7 +2436,8 @@ class ResourceMonitoringDashboard {
             console.log(`CPU utilization监控项:`, items);
             
             if (items.length > 0) {
-                const testHistory = await this.getCompleteHistoryData(items[0].itemid, 24);
+                const now = Math.floor(Date.now() / 1000);
+                const testHistory = await this.api.getHistoryRange(items[0].itemid, Number(items[0].value_type ?? 0), now - 24 * 3600, now);
                 console.log(`测试获取24小时历史数据: ${testHistory.length}条`);
                 
                 if (testHistory.length > 0) {
@@ -3050,788 +2605,21 @@ class ResourceMonitoringDashboard {
     }
 }
 
-// 初始化资源监控大屏
 let resourceDashboard = null;
 
 document.addEventListener('DOMContentLoaded', () => {
-    // 等待DOM完全加载后初始化
     setTimeout(() => {
         resourceDashboard = new ResourceMonitoringDashboard();
         
-        // 在开发模式下，暴露测试方法到全局
         if (typeof window !== 'undefined') {
-            window.simulateLargeScale = (count) => {
-                if (resourceDashboard) {
-                    resourceDashboard.simulateLargeScale(count);
-                }
-            };
-            
-            window.debugHostItems = (hostId) => {
-                if (resourceDashboard) {
-                    return resourceDashboard.debugHostItems(hostId);
-                }
-            };
-            
-            // 添加CPU趋势测试函数到全局
-            window.testCpuTrend = () => {
-                if (resourceDashboard) {
-                    return resourceDashboard.testCpuTrend();
-                }
-            };
-            
-            // 添加内存趋势测试函数到全局
-            window.testMemoryTrend = async () => {
-                if (resourceDashboard) {
-                    console.log('=== 开始测试内存趋势功能（包含15分钟采样） ===');
-                    
-                    try {
-                        const hosts = resourceDashboard.hostData || [];
-                        if (hosts.length === 0) {
-                            console.error('没有主机数据');
-                            return { success: false, error: '无主机数据' };
-                        }
-                        
-                        console.log(`测试${hosts.length}台主机的内存趋势`);
-                        
-                        // 先测试单个主机的Memory监控项检查和15分钟采样
-                        const testHost = hosts[0];
-                        console.log(`\n1. 测试主机内存监控项检查: ${testHost.name}`);
-                        const singleHostHistory = await resourceDashboard.getHostMemoryHistory(testHost, 24);
-                        
-                        if (singleHostHistory.length === 0) {
-                            console.log(`主机 ${testHost.name} 没有Memory utilization监控项或历史数据，已跳过`);
-                        } else {
-                            console.log(`主机 ${testHost.name} 内存历史数据: ${singleHostHistory.length}个采样点（15分钟间隔）`);
-                            
-                            // 检查采样间隔
-                            if (singleHostHistory.length > 1) {
-                                const timeIntervals = [];
-                                for (let i = 1; i < singleHostHistory.length; i++) {
-                                    const interval = (singleHostHistory[i].time - singleHostHistory[i-1].time) / (1000 * 60);
-                                    timeIntervals.push(interval);
-                                }
-                                const avgInterval = timeIntervals.reduce((sum, val) => sum + val, 0) / timeIntervals.length;
-                                console.log(`平均采样间隔: ${avgInterval.toFixed(1)}分钟`);
-                            }
-                        }
-                        
-                        console.log(`\n2. 测试所有主机内存趋势数据获取`);
-                        // 测试内存趋势数据获取（新的时间戳版本）
-                        const memoryData = await resourceDashboard.getMemoryTrendData(hosts);
-                        console.log(`获取内存趋势数据: ${memoryData.series.length}个系列`);
-                        
-                        if (memoryData.series.length === 0) {
-                            console.error('❌ 没有获取到内存趋势数据');
-                            return { success: false, error: '无趋势数据' };
-                        }
-                        
-                        // 分析时间戳数据
-                        const timeStamps = memoryData.timeLabels;
-                        const timeRange = timeStamps.length > 0 ? {
-                            start: new Date(timeStamps[0]).toLocaleString(),
-                            end: new Date(timeStamps[timeStamps.length - 1]).toLocaleString(),
-                            span: ((timeStamps[timeStamps.length - 1] - timeStamps[0]) / (1000 * 60 * 60)).toFixed(1) + '小时'
-                        } : null;
-                        
-                        // 分析数据系列
-                        const seriesInfo = memoryData.series.map(series => ({
-                            name: series.name,
-                            dataPoints: series.data.length,
-                            timeSpan: series.data.length > 0 ? {
-                                start: new Date(series.data[0][0]).toLocaleString(),
-                                end: new Date(series.data[series.data.length - 1][0]).toLocaleString()
-                            } : null,
-                            valueRange: series.data.length > 0 ? {
-                                min: Math.min(...series.data.map(d => d[1])).toFixed(1) + '%',
-                                max: Math.max(...series.data.map(d => d[1])).toFixed(1) + '%'
-                            } : null
-                        }));
-                        
-                        const result = {
-                            success: true,
-                            totalSeries: memoryData.series.length,
-                            totalTimeStamps: timeStamps.length,
-                            timeRange: timeRange,
-                            series: seriesInfo,
-                            sampleHost: {
-                                name: testHost.name,
-                                memoryDataPoints: singleHostHistory.length,
-                                hasMemoryItem: singleHostHistory.length > 0
-                            },
-                            recommendation: memoryData.series.length > 0 ? 
-                                '✅ 内存时间戳趋势数据获取成功（15分钟采样）' : 
-                                '⚠️ 所有主机都没有Memory utilization监控项或历史数据'
-                        };
-                        
-                        // 保存测试结果
-                        window.memoryTrendTestResult = {
-                            memoryData: memoryData,
-                            analysis: result,
-                            timestamp: new Date().toLocaleString()
-                        };
-                        
-                        console.log('🎯 内存趋势测试结果（15分钟采样）:');
-                        console.log(`数据系列: ${result.totalSeries}个（只包含有Memory utilization监控项的主机）`);
-                        console.log(`时间戳: ${result.totalTimeStamps}个`);
-                        console.log(`样本主机: ${result.sampleHost.name} (${result.sampleHost.hasMemoryItem ? '有' : '无'}Memory监控项, ${result.sampleHost.memoryDataPoints}个采样点)`);
-                        if (timeRange) {
-                            console.log(`时间范围: ${timeRange.start} - ${timeRange.end} (${timeRange.span})`);
-                        }
-                        console.log('系列详情:');
-                        seriesInfo.forEach(series => {
-                            console.log(`  ${series.name}: ${series.dataPoints}个点, 值范围${series.valueRange?.min}-${series.valueRange?.max}`);
-                        });
-                        console.log(result.recommendation);
-                        console.log('详细结果已保存到: window.memoryTrendTestResult');
-                        
-                        console.log('🎯 内存趋势测试结果:', result);
-                        console.log('详细结果已保存到: window.memoryTrendTestResult');
-                        
-                        return result;
-                    } catch (error) {
-                        console.error('❌ 内存趋势测试失败:', error);
-                        return { success: false, error: error.message };
-                    }
-                }
-            };
-            
-            // 添加内存分布测试函数到全局
-            window.testMemoryDistribution = async () => {
-                if (resourceDashboard) {
-                    console.log('=== 开始测试内存分布功能 ===');
-                    
-                    try {
-                        const hosts = resourceDashboard.hostData || [];
-                        if (hosts.length === 0) {
-                            console.error('没有主机数据');
-                            return { success: false, error: '无主机数据' };
-                        }
-                        
-                        console.log(`测试${hosts.length}台主机的内存分布`);
-                        
-                        // 测试内存分布数据获取
-                        const distributionData = await resourceDashboard.getMemoryDistributionData(hosts);
-                        console.log(`获取内存分布数据: ${distributionData.length}个分组`);
-                        
-                        if (distributionData.length === 0) {
-                            console.error('❌ 没有获取到内存分布数据');
-                            return { success: false, error: '无分布数据' };
-                        }
-                        
-                        // 分析分布结果
-                        const totalHosts = distributionData.reduce((sum, group) => sum + group.value, 0);
-                        const groupInfo = distributionData.map(group => ({
-                            name: group.name,
-                            count: group.value,
-                            percentage: ((group.value / totalHosts) * 100).toFixed(1) + '%'
-                        }));
-                        
-                        const result = {
-                            success: true,
-                            totalHosts: totalHosts,
-                            groups: groupInfo.length,
-                            distribution: groupInfo,
-                            recommendation: totalHosts > 0 ? 
-                                '✅ 内存分布数据获取成功' : 
-                                '⚠️ 需要检查Memory utilization监控项配置'
-                        };
-                        
-                        // 保存测试结果
-                        window.memoryDistributionTestResult = {
-                            distributionData: distributionData,
-                            analysis: result,
-                            timestamp: new Date().toLocaleString()
-                        };
-                        
-                        console.log('🎯 内存分布测试结果:');
-                        console.log(`总主机数: ${totalHosts}`);
-                        console.log('分布情况:');
-                        groupInfo.forEach(group => {
-                            console.log(`  ${group.name}: ${group.count}台 (${group.percentage})`);
-                        });
-                        console.log('详细结果已保存到: window.memoryDistributionTestResult');
-                        
-                        return result;
-                    } catch (error) {
-                        console.error('❌ 内存分布测试失败:', error);
-                        return { success: false, error: error.message };
-                    }
-                }
-            };
-            
-            // 添加CPU分布测试函数到全局
-            window.testCpuDistribution = async () => {
-                if (resourceDashboard) {
-                    console.log('=== 开始测试CPU分布功能（仅使用CPU utilization监控项） ===');
-                    
-                    try {
-                        const hosts = resourceDashboard.hostData || [];
-                        if (hosts.length === 0) {
-                            console.error('没有主机数据');
-                            return { success: false, error: '无主机数据' };
-                        }
-                        
-                        console.log(`测试${hosts.length}台主机的CPU分布`);
-                        
-                        // 测试CPU分布数据获取（新逻辑：只使用CPU utilization监控项）
-                        const distributionData = await resourceDashboard.getCpuDistributionData(hosts);
-                        console.log(`获取CPU分布数据: ${distributionData.length}个分组`);
-                        
-                        if (distributionData.length === 0) {
-                            console.error('❌ 没有获取到CPU分布数据（可能所有主机都没有CPU utilization监控项）');
-                            return { success: false, error: '无有效的CPU utilization监控项' };
-                        }
-                        
-                        // 分析分布结果
-                        const validHostsCount = distributionData.reduce((sum, group) => sum + group.value, 0);
-                        const skippedHostsCount = hosts.length - validHostsCount;
-                        
-                        const groupInfo = distributionData.map(group => ({
-                            name: group.name,
-                            count: group.value,
-                            percentage: ((group.value / validHostsCount) * 100).toFixed(1) + '%'
-                        }));
-                        
-                        const result = {
-                            success: true,
-                            totalHosts: hosts.length,
-                            validHosts: validHostsCount,
-                            skippedHosts: skippedHostsCount,
-                            groups: groupInfo.length,
-                            distribution: groupInfo,
-                            recommendation: validHostsCount > 0 ? 
-                                `✅ CPU分布数据获取成功（${validHostsCount}台主机有CPU utilization监控项）` : 
-                                '⚠️ 所有主机都没有CPU utilization监控项'
-                        };
-                        
-                        // 保存测试结果
-                        window.cpuDistributionTestResult = {
-                            distributionData: distributionData,
-                            analysis: result,
-                            timestamp: new Date().toLocaleString()
-                        };
-                        
-                        console.log('🎯 CPU分布测试结果（仅CPU utilization监控项）:');
-                        console.log(`总主机数: ${result.totalHosts}台`);
-                        console.log(`有效主机数: ${result.validHosts}台（有CPU utilization监控项）`);
-                        console.log(`跳过主机数: ${result.skippedHosts}台（无CPU utilization监控项）`);
-                        console.log('分布情况:');
-                        groupInfo.forEach(group => {
-                            console.log(`  ${group.name}: ${group.count}台 (${group.percentage})`);
-                        });
-                        console.log('详细结果已保存到: window.cpuDistributionTestResult');
-                        
-                        return result;
-                    } catch (error) {
-                        console.error('❌ CPU分布测试失败:', error);
-                        return { success: false, error: error.message };
-                    }
-                }
-            };
-            
-            // 添加CPU监控项检查测试函数
-            window.testCpuMonitoringItems = async () => {
-                if (!resourceDashboard) {
-                    console.log('❌ 仪表板未初始化');
-                    return { success: false, error: 'Dashboard not initialized' };
-                }
-                
-                console.log('🔍 测试CPU utilization监控项检查...');
-                
-                try {
-                    const hosts = resourceDashboard.hostData || [];
-                    if (hosts.length === 0) {
-                        return { success: false, error: '无主机数据' };
-                    }
-                    
-                    const checkResults = [];
-                    let validCount = 0;
-                    let invalidCount = 0;
-                    
-                    // 检查前5个主机的CPU utilization监控项
-                    const testHosts = hosts.slice(0, Math.min(5, hosts.length));
-                    console.log(`检查前${testHosts.length}台主机的CPU utilization监控项...`);
-                    
-                    for (const host of testHosts) {
-                        try {
-                            const cpuItems = await resourceDashboard.api.getItems(host.hostid, 'CPU utilization');
-                            
-                            if (cpuItems.length > 0 && cpuItems[0].lastvalue !== null) {
-                                const cpuValue = parseFloat(cpuItems[0].lastvalue);
-                                checkResults.push({
-                                    hostName: host.name,
-                                    hasCpuItem: true,
-                                    itemKey: cpuItems[0].key_,
-                                    itemName: cpuItems[0].name,
-                                    lastValue: cpuValue.toFixed(1) + '%',
-                                    status: '✅ 正常'
-                                });
-                                validCount++;
-                                console.log(`✅ ${host.name}: CPU=${cpuValue.toFixed(1)}% (${cpuItems[0].key_})`);
-                            } else {
-                                checkResults.push({
-                                    hostName: host.name,
-                                    hasCpuItem: false,
-                                    itemKey: null,
-                                    itemName: null,
-                                    lastValue: null,
-                                    status: '❌ 无监控项或无lastvalue'
-                                });
-                                invalidCount++;
-                                console.log(`❌ ${host.name}: 没有CPU utilization监控项或无lastvalue`);
-                            }
-                        } catch (error) {
-                            checkResults.push({
-                                hostName: host.name,
-                                hasCpuItem: false,
-                                itemKey: null,
-                                itemName: null,
-                                lastValue: null,
-                                status: `❌ 检查失败: ${error.message}`
-                            });
-                            invalidCount++;
-                            console.log(`❌ ${host.name}: 检查失败 - ${error.message}`);
-                        }
-                    }
-                    
-                    const result = {
-                        success: true,
-                        totalTested: testHosts.length,
-                        validItems: validCount,
-                        invalidItems: invalidCount,
-                        validRate: (validCount / testHosts.length * 100).toFixed(1) + '%',
-                        details: checkResults,
-                        recommendation: validCount > 0 ? 
-                            `✅ ${validCount}/${testHosts.length}台主机有有效的CPU utilization监控项` : 
-                            '⚠️ 测试的主机都没有CPU utilization监控项'
-                    };
-                    
-                    console.log('🎯 CPU监控项检查结果:');
-                    console.log(`测试主机: ${result.totalTested}台`);
-                    console.log(`有效监控项: ${result.validItems}台 (${result.validRate})`);
-                    console.log(`无效监控项: ${result.invalidItems}台`);
-                    console.log(result.recommendation);
-                    
-                    window.cpuMonitoringItemsTestResult = result;
-                    console.log('详细结果已保存到: window.cpuMonitoringItemsTestResult');
-                    
-                    return result;
-                    
-                } catch (error) {
-                    console.error('❌ CPU监控项检查失败:', error);
-                    return { success: false, error: error.message };
-                }
-            };
-            
-            // 添加内存15分钟采样测试函数
-            window.testMemory15MinuteSampling = async () => {
-                if (!resourceDashboard) {
-                    console.log('❌ 仪表板未初始化');
-                    return { success: false, error: 'Dashboard not initialized' };
-                }
-                
-                console.log('🕐 测试内存15分钟采样功能...');
-                
-                try {
-                    const hosts = resourceDashboard.hostData || [];
-                    if (hosts.length === 0) {
-                        return { success: false, error: '无主机数据' };
-                    }
-                    
-                    // 选择第一个主机进行详细测试
-                    const testHost = hosts[0];
-                    console.log(`测试主机: ${testHost.name}`);
-                    
-                    // 获取原始历史数据（未采样）
-                    const memoryItems = await resourceDashboard.api.getItems(testHost.hostid, 'Memory utilization');
-                    if (memoryItems.length === 0) {
-                        console.log(`主机 ${testHost.name} 没有Memory utilization监控项`);
-                        return { success: false, error: '无Memory监控项' };
-                    }
-                    
-                    const now = Math.floor(Date.now() / 1000);
-                    const timeFrom = now - 24 * 60 * 60; // 24小时前
-                    const history = await resourceDashboard.api.getHistory(memoryItems[0].itemid, 0, timeFrom, now, 2000);
-                    
-                    if (history.length === 0) {
-                        console.log(`主机 ${testHost.name} 没有内存历史数据`);
-                        return { success: false, error: '无历史数据' };
-                    }
-                    
-                    // 转换原始数据
-                    const originalData = history.map(item => ({
-                        time: parseInt(item.clock) * 1000,
-                        value: parseFloat(item.value)
-                    })).sort((a, b) => a.time - b.time);
-                    
-                    // 进行15分钟采样
-                    const sampledData = resourceDashboard.sampleDataByInterval(originalData, 15 * 60 * 1000);
-                    
-                    // 分析采样效果
-                    const originalTimeSpan = originalData.length > 0 ? 
-                        (originalData[originalData.length - 1].time - originalData[0].time) / (1000 * 60 * 60) : 0;
-                    
-                    const avgOriginalInterval = originalData.length > 1 ? 
-                        (originalData[originalData.length - 1].time - originalData[0].time) / (originalData.length - 1) / (1000 * 60) : 0;
-                    
-                    const avgSampledInterval = sampledData.length > 1 ? 
-                        (sampledData[sampledData.length - 1].time - sampledData[0].time) / (sampledData.length - 1) / (1000 * 60) : 0;
-                    
-                    const result = {
-                        success: true,
-                        host: testHost.name,
-                        original: {
-                            dataPoints: originalData.length,
-                            avgInterval: avgOriginalInterval.toFixed(1) + '分钟',
-                            timeSpan: originalTimeSpan.toFixed(1) + '小时'
-                        },
-                        sampled: {
-                            dataPoints: sampledData.length,
-                            avgInterval: avgSampledInterval.toFixed(1) + '分钟',
-                            targetInterval: '15分钟'
-                        },
-                        compression: {
-                            ratio: originalData.length > 0 ? (originalData.length / sampledData.length).toFixed(1) : '0',
-                            reduction: originalData.length > 0 ? (((originalData.length - sampledData.length) / originalData.length) * 100).toFixed(1) + '%' : '0%'
-                        }
-                    };
-                    
-                    console.log('🎯 内存15分钟采样测试结果:');
-                    console.log(`测试主机: ${result.host}`);
-                    console.log(`原始数据: ${result.original.dataPoints}个点, 平均间隔${result.original.avgInterval}, 时间跨度${result.original.timeSpan}`);
-                    console.log(`采样后: ${result.sampled.dataPoints}个点, 平均间隔${result.sampled.avgInterval} (目标${result.sampled.targetInterval})`);
-                    console.log(`压缩比: ${result.compression.ratio}:1, 数据量减少${result.compression.reduction}`);
-                    
-                    window.memorySamplingTestResult = result;
-                    console.log('详细结果已保存到: window.memorySamplingTestResult');
-                    
-                    return result;
-                    
-                } catch (error) {
-                    console.error('❌ 内存15分钟采样测试失败:', error);
-                    return { success: false, error: error.message };
-                }
-            };
-            
-            // 添加CPU时间戳趋势测试函数到全局
-            window.testCpuTimestampTrend = async () => {
-                if (resourceDashboard) {
-                    console.log('=== 开始测试CPU时间戳趋势功能（包含15分钟采样） ===');
-                    
-                    try {
-                        const hosts = resourceDashboard.hostData || [];
-                        if (hosts.length === 0) {
-                            console.error('没有主机数据');
-                            return { success: false, error: '无主机数据' };
-                        }
-                        
-                        console.log(`测试${hosts.length}台主机的CPU时间戳趋势`);
-                        
-                        // 先测试单个主机的CPU监控项检查和15分钟采样
-                        const testHost = hosts[0];
-                        console.log(`\n1. 测试主机CPU监控项检查: ${testHost.name}`);
-                        const singleHostHistory = await resourceDashboard.getHostCpuHistory(testHost, 24);
-                        
-                        if (singleHostHistory.length === 0) {
-                            console.log(`主机 ${testHost.name} 没有CPU utilization监控项或历史数据，已跳过`);
-                        } else {
-                            console.log(`主机 ${testHost.name} CPU历史数据: ${singleHostHistory.length}个采样点（15分钟间隔）`);
-                            
-                            // 检查采样间隔
-                            if (singleHostHistory.length > 1) {
-                                const timeIntervals = [];
-                                for (let i = 1; i < singleHostHistory.length; i++) {
-                                    const interval = (singleHostHistory[i].time - singleHostHistory[i-1].time) / (1000 * 60);
-                                    timeIntervals.push(interval);
-                                }
-                                const avgInterval = timeIntervals.reduce((sum, val) => sum + val, 0) / timeIntervals.length;
-                                console.log(`平均采样间隔: ${avgInterval.toFixed(1)}分钟`);
-                            }
-                        }
-                        
-                        console.log(`\n2. 测试所有主机CPU趋势数据获取`);
-                        // 测试CPU历史数据获取（新的时间戳版本）
-                        const cpuData = await resourceDashboard.getCpuHistoryData(hosts);
-                        console.log(`获取CPU趋势数据: ${cpuData.series.length}个系列`);
-                        
-                        if (cpuData.series.length === 0) {
-                            console.error('❌ 没有获取到CPU趋势数据');
-                            return { success: false, error: '无趋势数据' };
-                        }
-                        
-                        // 分析时间戳数据
-                        const timeStamps = cpuData.timeLabels;
-                        const timeRange = timeStamps.length > 0 ? {
-                            start: new Date(timeStamps[0]).toLocaleString(),
-                            end: new Date(timeStamps[timeStamps.length - 1]).toLocaleString(),
-                            span: ((timeStamps[timeStamps.length - 1] - timeStamps[0]) / (1000 * 60 * 60)).toFixed(1) + '小时'
-                        } : null;
-                        
-                        // 分析数据系列
-                        const seriesInfo = cpuData.series.map(series => ({
-                            name: series.name,
-                            dataPoints: series.data.length,
-                            timeSpan: series.data.length > 0 ? {
-                                start: new Date(series.data[0][0]).toLocaleString(),
-                                end: new Date(series.data[series.data.length - 1][0]).toLocaleString()
-                            } : null,
-                            valueRange: series.data.length > 0 ? {
-                                min: Math.min(...series.data.map(d => d[1])).toFixed(1) + '%',
-                                max: Math.max(...series.data.map(d => d[1])).toFixed(1) + '%'
-                            } : null
-                        }));
-                        
-                        const result = {
-                            success: true,
-                            totalSeries: cpuData.series.length,
-                            totalTimeStamps: timeStamps.length,
-                            timeRange: timeRange,
-                            series: seriesInfo,
-                            sampleHost: {
-                                name: testHost.name,
-                                cpuDataPoints: singleHostHistory.length,
-                                hasCpuItem: singleHostHistory.length > 0
-                            },
-                            recommendation: cpuData.series.length > 0 ? 
-                                '✅ CPU时间戳趋势数据获取成功（15分钟采样）' : 
-                                '⚠️ 所有主机都没有CPU utilization监控项或历史数据'
-                        };
-                        
-                        // 保存测试结果
-                        window.cpuTimestampTestResult = {
-                            cpuData: cpuData,
-                            analysis: result,
-                            timestamp: new Date().toLocaleString()
-                        };
-                        
-                        console.log('🎯 CPU时间戳趋势测试结果（15分钟采样）:');
-                        console.log(`数据系列: ${result.totalSeries}个（只包含有CPU utilization监控项的主机）`);
-                        console.log(`时间戳: ${result.totalTimeStamps}个`);
-                        console.log(`样本主机: ${result.sampleHost.name} (${result.sampleHost.hasCpuItem ? '有' : '无'}CPU监控项, ${result.sampleHost.cpuDataPoints}个采样点)`);
-                        if (timeRange) {
-                            console.log(`时间范围: ${timeRange.start} - ${timeRange.end} (${timeRange.span})`);
-                        }
-                        console.log('系列详情:');
-                        seriesInfo.forEach(series => {
-                            console.log(`  ${series.name}: ${series.dataPoints}个点, 值范围${series.valueRange?.min}-${series.valueRange?.max}`);
-                        });
-                        console.log(result.recommendation);
-                        console.log('详细结果已保存到: window.cpuTimestampTestResult');
-                        
-                        return result;
-                    } catch (error) {
-                        console.error('❌ CPU时间戳趋势测试失败:', error);
-                        return { success: false, error: error.message };
-                    }
-                }
-            };
-            
-            // 添加15分钟采样测试函数
-            window.test15MinuteSampling = async () => {
-                if (!resourceDashboard) {
-                    console.log('❌ 仪表板未初始化');
-                    return { success: false, error: 'Dashboard not initialized' };
-                }
-                
-                console.log('🕐 测试15分钟采样功能...');
-                
-                try {
-                    const hosts = resourceDashboard.hostData || [];
-                    if (hosts.length === 0) {
-                        return { success: false, error: '无主机数据' };
-                    }
-                    
-                    // 选择第一个主机进行详细测试
-                    const testHost = hosts[0];
-                    console.log(`测试主机: ${testHost.name}`);
-                    
-                    // 获取原始历史数据（未采样）
-                    const cpuItems = await resourceDashboard.api.getItems(testHost.hostid, 'CPU utilization');
-                    if (cpuItems.length === 0) {
-                        console.log(`主机 ${testHost.name} 没有CPU utilization监控项`);
-                        return { success: false, error: '无CPU监控项' };
-                    }
-                    
-                    const now = Math.floor(Date.now() / 1000);
-                    const timeFrom = now - 24 * 60 * 60; // 24小时前
-                    const history = await resourceDashboard.api.getHistory(cpuItems[0].itemid, 0, timeFrom, now, 2000);
-                    
-                    if (history.length === 0) {
-                        console.log(`主机 ${testHost.name} 没有历史数据`);
-                        return { success: false, error: '无历史数据' };
-                    }
-                    
-                    // 转换原始数据
-                    const originalData = history.map(item => ({
-                        time: parseInt(item.clock) * 1000,
-                        value: parseFloat(item.value)
-                    })).sort((a, b) => a.time - b.time);
-                    
-                    // 进行15分钟采样
-                    const sampledData = resourceDashboard.sampleDataByInterval(originalData, 15 * 60 * 1000);
-                    
-                    // 分析采样效果
-                    const originalTimeSpan = originalData.length > 0 ? 
-                        (originalData[originalData.length - 1].time - originalData[0].time) / (1000 * 60 * 60) : 0;
-                    
-                    const avgOriginalInterval = originalData.length > 1 ? 
-                        (originalData[originalData.length - 1].time - originalData[0].time) / (originalData.length - 1) / (1000 * 60) : 0;
-                    
-                    const avgSampledInterval = sampledData.length > 1 ? 
-                        (sampledData[sampledData.length - 1].time - sampledData[0].time) / (sampledData.length - 1) / (1000 * 60) : 0;
-                    
-                    const result = {
-                        success: true,
-                        host: testHost.name,
-                        original: {
-                            dataPoints: originalData.length,
-                            avgInterval: avgOriginalInterval.toFixed(1) + '分钟',
-                            timeSpan: originalTimeSpan.toFixed(1) + '小时'
-                        },
-                        sampled: {
-                            dataPoints: sampledData.length,
-                            avgInterval: avgSampledInterval.toFixed(1) + '分钟',
-                            targetInterval: '15分钟'
-                        },
-                        compression: {
-                            ratio: originalData.length > 0 ? (originalData.length / sampledData.length).toFixed(1) : '0',
-                            reduction: originalData.length > 0 ? (((originalData.length - sampledData.length) / originalData.length) * 100).toFixed(1) + '%' : '0%'
-                        }
-                    };
-                    
-                    console.log('🎯 15分钟采样测试结果:');
-                    console.log(`测试主机: ${result.host}`);
-                    console.log(`原始数据: ${result.original.dataPoints}个点, 平均间隔${result.original.avgInterval}, 时间跨度${result.original.timeSpan}`);
-                    console.log(`采样后: ${result.sampled.dataPoints}个点, 平均间隔${result.sampled.avgInterval} (目标${result.sampled.targetInterval})`);
-                    console.log(`压缩比: ${result.compression.ratio}:1, 数据量减少${result.compression.reduction}`);
-                    
-                    window.samplingTestResult = result;
-                    console.log('详细结果已保存到: window.samplingTestResult');
-                    
-                    return result;
-                    
-                } catch (error) {
-                    console.error('❌ 15分钟采样测试失败:', error);
-                    return { success: false, error: error.message };
-                }
-            };
-            
-            // 添加综合趋势测试函数到全局
-            window.testAllTrends = async () => {
-                if (resourceDashboard) {
-                    console.log('🚀 开始综合功能测试');
-                    
-                    try {
-                        console.log('\n📊 1. 测试CPU时间戳趋势功能...');
-                        const cpuTimestampResult = await window.testCpuTimestampTrend();
-                        
-                        console.log('\n📊 2. 测试传统CPU趋势功能...');
-                        const cpuResult = await resourceDashboard.testCpuTrend();
-                        
-                        console.log('\n💾 3. 测试内存趋势功能...');
-                        const memoryResult = await window.testMemoryTrend();
-                        
-                        console.log('\n📈 4. 测试CPU分布功能...');
-                        const cpuDistributionResult = await window.testCpuDistribution();
-                        
-                        console.log('\n📊 5. 测试内存分布功能...');
-                        const memoryDistributionResult = await window.testMemoryDistribution();
-                        
-                        const summary = {
-                            timestamp: new Date().toLocaleString(),
-                            cpuTimestamp: cpuTimestampResult,
-                            cpu: cpuResult,
-                            memory: memoryResult,
-                            cpuDistribution: cpuDistributionResult,
-                            memoryDistribution: memoryDistributionResult,
-                            overall: {
-                                success: cpuTimestampResult.success && cpuResult.success && memoryResult.success && cpuDistributionResult.success && memoryDistributionResult.success,
-                                message: cpuTimestampResult.success && cpuResult.success && memoryResult.success && cpuDistributionResult.success && memoryDistributionResult.success ? 
-                                    '✅ 所有功能测试通过' : 
-                                    '⚠️ 部分功能需要检查'
-                            }
-                        };
-                        
-                        window.allTrendsTestResult = summary;
-                        
-                        console.log('\n🎯 综合测试总结:');
-                        console.log(`CPU时间戳趋势: ${cpuTimestampResult.success ? '✅ 成功' : '❌ 失败'} - ${cpuTimestampResult.success ? `${cpuTimestampResult.totalSeries}个系列, ${cpuTimestampResult.totalTimeStamps}个时间戳` : cpuTimestampResult.error}`);
-                        console.log(`CPU趋势: ${cpuResult.success ? '✅ 成功' : '❌ 失败'} - ${cpuResult.success ? cpuResult.recommendation : cpuResult.error}`);
-                        console.log(`内存趋势: ${memoryResult.success ? '✅ 成功' : '❌ 失败'} - ${memoryResult.success ? `${memoryResult.totalSeries}个系列, ${memoryResult.totalTimeStamps}个时间戳` : memoryResult.error}`);
-                        console.log(`CPU分布: ${cpuDistributionResult.success ? '✅ 成功' : '❌ 失败'} - ${cpuDistributionResult.success ? `${cpuDistributionResult.validHosts}/${cpuDistributionResult.totalHosts}台主机有效` : cpuDistributionResult.error}`);
-                        console.log(`内存分布: ${memoryDistributionResult.success ? '✅ 成功' : '❌ 失败'} - ${memoryDistributionResult.success ? `${memoryDistributionResult.totalHosts}台主机` : memoryDistributionResult.error}`);
-                        console.log(summary.overall.message);
-                        console.log('\n详细结果已保存到: window.allTrendsTestResult');
-                        
-                        return summary;
-                    } catch (error) {
-                        console.error('❌ 综合测试失败:', error);
-                        return { success: false, error: error.message };
-                    }
-                }
-            };
-            
-            
-            // 添加API参数修复测试
-            window.testApiParameterFix = async () => {
-                if (!resourceDashboard) {
-                    console.log('❌ 仪表板未初始化');
-                    return { success: false, error: 'Dashboard not initialized' };
-                }
-                
-                console.log('🔧 测试API参数修复...');
-                
-                try {
-                    // 测试 CPU 历史数据获取（使用修复后的参数）
-                    const hosts = await resourceDashboard.api.getMonitoredHosts();
-                    if (hosts.length === 0) {
-                        console.log('⚠️ 没有找到监控主机');
-                        return { success: false, error: 'No monitored hosts found' };
-                    }
-                    
-                    const host = hosts[0];
-                    console.log(`使用主机: ${host.name} (${host.hostid})`);
-                    
-                    // 测试 CPU 数据获取（应该使用正确的参数格式）
-                    console.log('测试CPU历史数据获取...');
-                    const cpuHistory = await resourceDashboard.getHostCpuHistory(host, 1); // 获取1小时数据进行测试
-                    
-                    const result = {
-                        success: true,
-                        message: '✅ API参数修复成功',
-                        testHost: host.name,
-                        cpuDataPoints: cpuHistory.length,
-                        timestamp: new Date().toLocaleString()
-                    };
-                    
-                    console.log('🎯 API参数修复测试结果:');
-                    console.log(`测试主机: ${result.testHost}`);
-                    console.log(`CPU数据点: ${result.cpuDataPoints}个`);
-                    console.log(result.message);
-                    
-                    window.apiParameterFixTestResult = result;
-                    return result;
-                    
-                } catch (error) {
-                    console.error('❌ API参数修复测试失败:', error);
-                    return { 
-                        success: false, 
-                        error: error.message,
-                        details: error.toString() 
-                    };
-                }
-            };
-            
-            window.refreshRealData = () => {
-                if (resourceDashboard) {
-                    resourceDashboard.loadDashboardData();
-                }
-            };
+            window.simulateLargeScale = (count) => resourceDashboard?.simulateLargeScale(count);
+            window.debugHostItems = (hostId) => resourceDashboard?.debugHostItems(hostId);
+            window.testCpuTrend = () => resourceDashboard?.testCpuTrend();
+            window.refreshRealData = () => resourceDashboard?.loadDashboardData();
         }
     }, 100);
 });
 
-// 页面卸载时清理资源
 window.addEventListener('beforeunload', () => {
     if (resourceDashboard) {
         resourceDashboard.destroy();

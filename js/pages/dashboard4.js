@@ -2,8 +2,9 @@
  * Dashboard4 - 服务可用性大屏
  * 聚焦告警热力图、可用率趋势、严重性雷达等可用性维度
  */
-class AvailabilityDashboard {
+class AvailabilityDashboard extends BaseDashboard {
     constructor() {
+        super();
         this.charts = {};
         this.data = {
             hosts: [],
@@ -16,18 +17,6 @@ class AvailabilityDashboard {
         this.eventScrollTimer = null;
     }
 
-    async getSettings() {
-        return new Promise((resolve, reject) => {
-            chrome.storage.sync.get(['apiUrl', 'apiToken', 'refreshInterval', 'zabbixVersion'], (result) => {
-                if (chrome.runtime.lastError) {
-                    reject(chrome.runtime.lastError);
-                } else {
-                    resolve(result);
-                }
-            });
-        });
-    }
-
     async initialize() {
         this.applyI18n();
         await this.fetchData();
@@ -38,19 +27,7 @@ class AvailabilityDashboard {
     }
 
     applyI18n() {
-        document.title = i18n.t('pageTitle.screen4');
-        document.querySelectorAll('[data-i18n]').forEach(el => {
-            const key = el.getAttribute('data-i18n');
-            if (key) el.textContent = i18n.t(key);
-        });
-    }
-
-    initWindowResize() {
-        window.addEventListener('resize', () => {
-            Object.values(this.charts).forEach(chart => {
-                if (chart && typeof chart.resize === 'function') chart.resize();
-            });
-        });
+        super.applyI18n('pageTitle.screen4');
     }
 
     // ========== 数据获取 ==========
@@ -70,7 +47,7 @@ class AvailabilityDashboard {
                 this.api.getHostsWithStatus(),
                 this.api.getHostGroups(),
                 this.api.getProblemsStatistics(),
-                this.api.getAlertHistory()
+                this.api.getAlertHistory({ includeEarlierProblems: true })
             ]);
 
             this.data.hosts = hostsWithStatus || [];
@@ -108,14 +85,10 @@ class AvailabilityDashboard {
         this.setCardValue('card-total-hosts', totalHosts);
 
         // 可用率：无问题主机 / 总主机
-        const problemHostIds = new Set();
-        if (stats && stats.activeProblems) {
-            stats.activeProblems.forEach(p => {
-                if (p.hosts) p.hosts.forEach(h => problemHostIds.add(h.hostid));
-            });
-        }
-        const healthyCount = Math.max(0, totalHosts - problemHostIds.size);
-        const availability = totalHosts > 0 ? ((healthyCount / totalHosts) * 100).toFixed(1) + '%' : '--';
+        const problemHostIds = new Set((stats?.activeProblems || [])
+            .flatMap(problem => (problem.hosts || []).map(host => String(host.hostid))));
+        const healthyCount = hosts.filter(host => !problemHostIds.has(String(host.hostid))).length;
+        const availability = totalHosts > 0 && stats ? ((healthyCount / totalHosts) * 100).toFixed(1) + '%' : '--';
         this.setCardValue('card-availability', availability);
 
         // 活动问题数
@@ -429,56 +402,57 @@ class AvailabilityDashboard {
         });
     }
 
-    // ----- 4. 24小时可用率趋势（面积图）-----
+    getAvailabilityTrend(now = Date.now()) {
+        const hourMs = 3600000;
+        const currentHour = new Date(now);
+        const hourStart = now - currentHour.getMinutes() * 60000 - currentHour.getSeconds() * 1000 - currentHour.getMilliseconds();
+        const monitoredHosts = new Set(this.data.hosts.map(host => String(host.hostid)));
+        const intervals = this.data.alertHistory.map(event => ({
+            startsAt: Number(event.clock) * 1000,
+            endsAt: event.r_clock != null ? Number(event.r_clock) * 1000 : null,
+            resolved: event.status === '0',
+            hostIds: (event.hosts || []).map(host => String(host.hostid)).filter(id => monitoredHosts.has(id))
+        })).filter(interval => interval.hostIds.length > 0);
+
+        return Array.from({ length: 24 }, (_, index) => {
+            const start = hourStart - (23 - index) * hourMs;
+            const end = Math.min(start + hourMs, now + 1);
+            const affectedHosts = new Set();
+            const uncertainHosts = new Set();
+            for (const interval of intervals) {
+                if (interval.startsAt >= end) continue;
+                if (interval.endsAt != null && interval.endsAt <= start) continue;
+                const target = interval.resolved && interval.endsAt == null ? uncertainHosts : affectedHosts;
+                interval.hostIds.forEach(id => target.add(id));
+            }
+
+            const total = monitoredHosts.size;
+            const uncertain = [...uncertainHosts].some(id => !affectedHosts.has(id));
+            return {
+                start,
+                rate: total && !uncertain ? Number(((1 - affectedHosts.size / total) * 100).toFixed(1)) : null
+            };
+        });
+    }
+
+    // ----- 4. 24小时无活动告警主机占比趋势 -----
     initAvailabilityChart() {
         const container = document.getElementById('chartAvailability');
         if (!container) return;
         const chart = echarts.init(container);
         this.charts.availability = chart;
 
-        const historyData = this.data.alertHistory;
-        const totalHosts = this.data.hosts.length || 1;
-
-        // 统计过去24小时每小时的问题主机数 → 可用率
-        const now = new Date();
-        const hours = [];
-        const availRates = [];
-
-        for (let i = 23; i >= 0; i--) {
-            const hourStart = new Date(now);
-            hourStart.setHours(now.getHours() - i, 0, 0, 0);
-            const hourEnd = new Date(hourStart);
-            hourEnd.setHours(hourStart.getHours() + 1);
-
-            hours.push(hourStart.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }));
-
-            // 统计该小时内的唯一告警主机
-            const problemHosts = new Set();
-            if (historyData && Array.isArray(historyData)) {
-                historyData.forEach(event => {
-                    const eventTime = new Date(parseInt(event.clock) * 1000);
-                    if (eventTime >= hourStart && eventTime < hourEnd) {
-                        // 使用主机ID去重，精确统计问题主机数
-                        if (event.hosts && event.hosts[0]) {
-                            problemHosts.add(event.hosts[0].hostid);
-                        } else {
-                            problemHosts.add(event.eventid);
-                        }
-                    }
-                });
-            }
-
-            const problemCount = Math.min(problemHosts.size, totalHosts);
-            const rate = ((totalHosts - problemCount) / totalHosts * 100).toFixed(1);
-            availRates.push(parseFloat(rate));
-        }
+        const trend = this.getAvailabilityTrend();
+        const hours = trend.map(({ start }) => new Date(start).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }));
 
         chart.setOption({
             tooltip: {
                 trigger: 'axis',
                 formatter: params => {
                     const p = params[0];
-                    return `${p.axisValue}<br/>${i18n.t('dashboard4.availabilityRate') || '可用率'}: <b>${p.value}%</b>`;
+                    if (!p) return '';
+                    const value = p.value == null ? '--' : `${p.value}%`;
+                    return `${p.axisValue}<br/>${i18n.t('dashboard4.availabilityRate')}: <b>${value}</b>`;
                 }
             },
             grid: { left: 45, right: 20, top: 15, bottom: 30 },
@@ -503,7 +477,7 @@ class AvailabilityDashboard {
             },
             series: [{
                 type: 'line',
-                data: availRates,
+                data: trend.map(({ rate }) => rate),
                 smooth: true,
                 symbol: 'none',
                 lineStyle: { color: '#ffaa00', width: 2 },
@@ -512,12 +486,6 @@ class AvailabilityDashboard {
                         { offset: 0, color: 'rgba(255,170,0,0.25)' },
                         { offset: 1, color: 'rgba(255,170,0,0.02)' }
                     ])
-                },
-                markLine: {
-                    silent: true,
-                    symbol: 'none',
-                    lineStyle: { color: 'rgba(255,80,80,0.3)', type: 'dashed' },
-                    data: [{ yAxis: 95, label: { show: true, formatter: 'SLA 95%', color: 'rgba(255,80,80,0.5)', fontSize: 10 } }]
                 }
             }]
         });
@@ -740,93 +708,31 @@ class AvailabilityDashboard {
     // ========== 自动刷新 ==========
 
     async startAutoRefresh() {
-        try {
-            const settings = await this.getSettings();
-            const interval = parseInt(settings.refreshInterval) || 300000;
-
-            if (this.refreshInterval) clearInterval(this.refreshInterval);
-
-            this.refreshInterval = setInterval(async () => {
-                this.stopEventScroll();
-                await this.fetchData();
-                this.initializeCharts();
-            }, interval);
-        } catch (error) {
-            console.error('Failed to start auto refresh:', error);
-        }
+        await super.startAutoRefresh(async () => {
+            this.stopEventScroll();
+            await this.fetchData();
+            this.initializeCharts();
+        });
     }
 
     updateLastRefreshTime() {
-        setTimeout(() => {
-            const now = new Date();
-            const timeString = now.toLocaleTimeString(i18n.currentLang === 'zh' ? 'zh-CN' : 'en-US', {
-                hour: '2-digit',
-                minute: '2-digit',
-                second: '2-digit',
-                hour12: false
-            });
+        super.updateLastRefreshTime('dashboardRefreshTime4', 'dashboard4.lastRefreshTime', 'lastRefreshTime4');
+    }
 
-            // 更新header中的刷新时间
-            if (window.headerInstance && typeof window.headerInstance.updateLastRefreshTime === 'function') {
-                window.headerInstance.updateLastRefreshTime();
-            } else {
-                const lastRefreshElement = document.getElementById('lastRefreshTime');
-                if (lastRefreshElement) {
-                    lastRefreshElement.textContent = (i18n.t('dashboard4.lastRefreshTime') || '最后刷新: {time}').replace('{time}', timeString);
-                }
-            }
-
-            // 更新左上角的刷新时间显示
-            const dashboardRefreshTimeElement = document.getElementById('dashboardRefreshTime4');
-            if (dashboardRefreshTimeElement) {
-                const refreshValueElement = dashboardRefreshTimeElement.querySelector('.refresh-value');
-                if (refreshValueElement) {
-                    refreshValueElement.textContent = timeString;
-                }
-            }
-
-            // 更新底部刷新时间
-            const el = document.getElementById('lastRefreshTime4');
-            if (el) {
-                const template = i18n.t('dashboard4.lastRefreshTime') || '最后刷新: {time}';
-                el.textContent = template.replace('{time}', timeString);
-            }
-        }, 100);
+    destroy() {
+        this.stopEventScroll();
+        super.destroy();
     }
 }
 
-// 初始化
 document.addEventListener('DOMContentLoaded', async () => {
     try {
-        // 初始化全屏管理器
         const fsManager = new FullscreenManager();
         fsManager.init();
 
-        // 等待header加载完成
-        let attempts = 0;
-        const maxAttempts = 50; // 最多等待5秒
-        while (!window.headerInstance && attempts < maxAttempts) {
-            await new Promise(resolve => setTimeout(resolve, 100));
-            attempts++;
-        }
-
-        // 初始化大屏
-        const dashboard = new AvailabilityDashboard();
-        await dashboard.initialize();
-
-        // 将dashboard实例存储到全局
-        window.dashboardInstance = dashboard;
-
-        // 页面卸载时清理资源
-        window.addEventListener('beforeunload', () => {
-            if (window.dashboardInstance) {
-                window.dashboardInstance.stopEventScroll();
-                Object.values(window.dashboardInstance.charts).forEach(chart => {
-                    if (chart && typeof chart.dispose === 'function') chart.dispose();
-                });
-            }
-        });
+        const dashboard = await initDashboardPage(AvailabilityDashboard);
+        console.log('Availability Dashboard initialized successfully');
     } catch (error) {
-        console.error('Failed to initialize availability dashboard:', error);
+        console.error('Failed to initialize dashboard:', error);
     }
 });

@@ -12,7 +12,7 @@ async function loadHeader() {
         <header class="header">
             <div class="header-content flex">
                 <div class="flex items-center">
-                    <img src="assets/zabbix.png" class="logo" alt="logo">
+                    <img src="assets/icons/zabbix.png" class="logo" alt="logo">
                     <h1>Zabbix Dashboard</h1>
                 </div>
                 <nav class="navbar">
@@ -39,7 +39,7 @@ async function loadHeader() {
                         <span id="lastRefreshTime" data-i18n="settings.messages.lastRefresh"></span>
                     </div>
                     <a href="https://qm.qq.com/cgi-bin/qm/qr?k=a_y5qjuIfBYZHkhGg4JTZqGjTk3KUI5T&jump_from=webapi&authKey=qJpb8UQWFJcxKBdT/zq9kGBqiMxOm9k3TkfYeAtaVtHAbKbIfxMiGBolmP+aWa5b" target="_blank" class="icon-btn">
-                        <img width="32px" src="assets/qq.png" class="icon" />
+                        <img width="32px" src="assets/icons/qq.png" class="icon" />
                     </a>
                     <a href="https://github.com/X-Mars" target="_blank" class="icon-btn">
                         <svg viewBox="0 0 24 24" width="24" height="24" class="icon">

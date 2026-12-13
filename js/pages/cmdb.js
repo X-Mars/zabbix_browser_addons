@@ -39,6 +39,8 @@ class CMDBPage {
 
         // ── API 实例缓存 ──
         this._api = null;
+        this.requestId = 0;
+        this.isLoading = false;
 
         this.init();
     }
@@ -50,13 +52,17 @@ class CMDBPage {
     async init() {
         this.initI18n();
         this.bindEvents();
-        await this.loadData();
-        this.startAutoRefresh();
-
         if (chrome && chrome.storage && chrome.storage.onChanged) {
             chrome.storage.onChanged.addListener(this.onStorageChangeHandler);
         }
-        window.addEventListener('beforeunload', () => this.stopAutoRefresh());
+        window.addEventListener('beforeunload', () => {
+            this.stopAutoRefresh();
+            clearTimeout(this.searchTimeout);
+            this.requestId++;
+            chrome.storage.onChanged?.removeListener(this.onStorageChangeHandler);
+        });
+        await this.loadData();
+        this.startAutoRefresh();
     }
 
     initI18n() {
@@ -78,6 +84,7 @@ class CMDBPage {
     bindEvents() {
         // 搜索框防抖
         document.getElementById('searchInput').addEventListener('input', () => {
+            this.requestId++;
             clearTimeout(this.searchTimeout);
             this.searchTimeout = setTimeout(() => {
                 this.currentPage = 1;
@@ -129,14 +136,19 @@ class CMDBPage {
         });
     }
 
-    async getApi() {
+    async getApi(requestId = this.requestId) {
         const settings = await this.getSettings();
+        if (requestId !== this.requestId) return null;
         if (!settings.apiUrl || !settings.apiToken) {
+            this._api = null;
             window.settingsManager?.showDialog();
             return null;
         }
-        if (!this._api || this._api.url !== settings.apiUrl) {
-            this._api = new ZabbixAPI(settings.apiUrl, atob(settings.apiToken), settings.zabbixVersion);
+        const token = atob(settings.apiToken);
+        const version = settings.zabbixVersion || null;
+        if (!this._api || this._api.url !== settings.apiUrl || this._api.token !== token || this._configuredVersion !== version) {
+            this._api = new ZabbixAPI(settings.apiUrl, token, version);
+            this._configuredVersion = version;
         }
         return this._api;
     }
@@ -150,10 +162,22 @@ class CMDBPage {
     //  主数据加载流程（分页架构）
     // ══════════════════════════════════════
 
-    async loadData() {
+    async loadData({ pageOnly = false } = {}) {
+        clearTimeout(this.searchTimeout);
+        this.searchTimeout = null;
+        const requestId = ++this.requestId;
+        const searchTerm = (document.getElementById('searchInput')?.value || '').trim();
+        const groupId = document.getElementById('groupFilter')?.value || '';
+        const interfaceType = document.getElementById('interfaceFilter')?.value || '';
+        const filters = JSON.stringify([searchTerm, groupId, interfaceType]);
+        const pageSize = this.pageSize;
+        const requestedPage = this.currentPage;
+        this.isLoading = true;
+
         try {
-            const api = await this.getApi();
-            if (!api) return;
+            const api = await this.getApi(requestId);
+            if (!api || requestId !== this.requestId) return;
+            this.showTableLoading();
 
             // 确保版本检测完成
             if (!api.zabbixVersion && api.detectVersion) {
@@ -162,47 +186,46 @@ class CMDBPage {
                 }
             }
 
-            this.showTableLoading();
+            if (requestId !== this.requestId) return;
+            const reuseHostIds = pageOnly && this.loadedApi === api && this.loadedFilters === filters;
+            const allHostIds = reuseHostIds ? this.allHostIds : await this.getFilteredHostIds(api, searchTerm, groupId, interfaceType);
+            if (requestId !== this.requestId) return;
 
-            const searchTerm = (document.getElementById('searchInput')?.value || '').trim();
-            const groupId = document.getElementById('groupFilter')?.value || '';
-            const interfaceType = document.getElementById('interfaceFilter')?.value || '';
-
-            // 步骤1: 轻量查询获取所有匹配的 hostid（只返回 hostid，不查监控项）
-            this.allHostIds = await this.getFilteredHostIds(api, searchTerm, groupId, interfaceType);
-            this.totalCount = this.allHostIds.length;
-            this.totalPages = Math.max(1, Math.ceil(this.totalCount / this.pageSize));
-            if (this.currentPage > this.totalPages) this.currentPage = this.totalPages;
-
-            // 步骤2: 并行加载 —— 主机分组 + 当前页完整数据 + 全局统计
-            const offset = (this.currentPage - 1) * this.pageSize;
-            const pageHostIds = this.allHostIds.slice(offset, offset + this.pageSize);
+            const totalPages = Math.max(1, Math.ceil(allHostIds.length / pageSize));
+            const currentPage = Math.min(Math.max(1, requestedPage), totalPages);
+            const offset = (currentPage - 1) * pageSize;
+            const pageHostIds = allHostIds.slice(offset, offset + pageSize);
 
             const [hostGroups, pageHosts, globalStats] = await Promise.all([
-                api.getHostGroups(),
+                reuseHostIds ? this.hostGroups : api.getHostGroups(),
                 pageHostIds.length > 0 ? this.getPageHostsWithItems(api, pageHostIds) : [],
-                this.computeGlobalStats(api, this.allHostIds)
+                reuseHostIds ? this.globalStats : this.computeGlobalStats(api, allHostIds)
             ]);
+            if (requestId !== this.requestId) return;
 
+            this.loadedApi = api;
+            this.loadedFilters = filters;
+            this.allHostIds = allHostIds;
+            this.totalCount = allHostIds.length;
+            this.totalPages = totalPages;
+            this.currentPage = currentPage;
             this.hostGroups = hostGroups;
             this.pageHosts = pageHosts;
             this.globalStats = globalStats;
 
-            // 更新下拉并保持选中
-            this.updateGroupFilter(groupId);
-            const groupFilterEl = document.getElementById('groupFilter');
-            if (groupFilterEl && groupId) groupFilterEl.value = groupId;
-            const interfaceFilterEl = document.getElementById('interfaceFilter');
-            if (interfaceFilterEl && interfaceType) interfaceFilterEl.value = interfaceType;
-
-            this.updateStats();
+            if (!reuseHostIds) {
+                this.updateGroupFilter(groupId);
+                this.updateStats();
+                this.updateLastRefreshTime();
+            }
             this.renderTable();
             this.renderPagination();
-            this.updateLastRefreshTime();
-
         } catch (error) {
+            if (requestId !== this.requestId) return;
             console.error('加载CMDB数据失败:', error);
             this.showError();
+        } finally {
+            if (requestId === this.requestId) this.isLoading = false;
         }
     }
 
@@ -666,27 +689,8 @@ class CMDBPage {
     //  分页切换（只重新加载当前页数据）
     // ══════════════════════════════════════
 
-    async onPageChange() {
-        try {
-            const api = await this.getApi();
-            if (!api) return;
-
-            this.totalPages = Math.max(1, Math.ceil(this.totalCount / this.pageSize));
-            if (this.currentPage > this.totalPages) this.currentPage = this.totalPages;
-            if (this.currentPage < 1) this.currentPage = 1;
-
-            const offset = (this.currentPage - 1) * this.pageSize;
-            const pageHostIds = this.allHostIds.slice(offset, offset + this.pageSize);
-
-            this.showTableLoading();
-            this.pageHosts = pageHostIds.length > 0 ? await this.getPageHostsWithItems(api, pageHostIds) : [];
-
-            this.renderTable();
-            this.renderPagination();
-        } catch (e) {
-            console.error('分页切换失败:', e);
-            this.showError();
-        }
+    onPageChange() {
+        return this.loadData({ pageOnly: true });
     }
 
     goToPage(page) {
@@ -1029,11 +1033,11 @@ class CMDBPage {
 
     async startAutoRefresh() {
         try {
-            this.stopAutoRefresh();
             const settings = await this.getSettings();
             const interval = Math.max(1000, parseInt(settings.refreshInterval, 10) || 300000);
-            this.refreshTimer = setInterval(async () => {
-                try { await this.loadData(); } catch (e) { console.warn('自动刷新失败', e); }
+            this.stopAutoRefresh();
+            this.refreshTimer = setInterval(() => {
+                if (!this.isLoading && !this.searchTimeout) this.loadData();
             }, interval);
         } catch (e) { console.warn('启动自动刷新失败', e); }
     }
@@ -1048,6 +1052,7 @@ class CMDBPage {
     onStorageChange(changes, area) {
         if (area !== 'sync') return;
         if (changes.refreshInterval) this.startAutoRefresh();
+        if (changes.apiUrl || changes.apiToken || changes.zabbixVersion) this.loadData();
     }
 }
 

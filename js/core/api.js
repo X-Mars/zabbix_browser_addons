@@ -1,23 +1,3 @@
-// 安全翻译工具函数
-function safeTranslate(key, zhFallback = '', enFallback = '') {
-    try {
-        if (typeof i18n !== 'undefined' && i18n.t) {
-            const translation = i18n.t(key);
-            if (translation && translation !== key) {
-                return translation;
-            }
-        }
-        
-        // 如果翻译失败，根据当前语言返回合适的fallback
-        const currentLang = (typeof i18n !== 'undefined' && i18n.currentLang) ? i18n.currentLang : 'zh';
-        return currentLang === 'en' ? (enFallback || zhFallback) : zhFallback;
-    } catch (e) {
-        console.warn(`Translation failed for key: ${key}`, e);
-        const currentLang = (typeof i18n !== 'undefined' && i18n.currentLang) ? i18n.currentLang : 'zh';
-        return currentLang === 'en' ? (enFallback || zhFallback) : zhFallback;
-    }
-}
-
 /**
  * Zabbix API客户端类
  * 兼容 Zabbix 6.0、7.0 和 7.4+
@@ -65,7 +45,16 @@ class ZabbixAPI {
      */
     async detectVersion() {
         if (this.zabbixVersion) return this.zabbixVersion;
-        
+
+        if (!this.versionRequest) {
+            this.versionRequest = this.fetchVersion().finally(() => {
+                this.versionRequest = null;
+            });
+        }
+        return this.versionRequest;
+    }
+
+    async fetchVersion() {
         // apiinfo.version 不需要认证
         const body = {
             jsonrpc: '2.0',
@@ -336,10 +325,17 @@ class ZabbixAPI {
         }
     }
 
+    async getHostCount() {
+        return Number(await this.request('host.get', {
+            countOutput: true,
+            filter: { status: 0 }
+        }));
+    }
+
     async getAlerts() {
         const params = {
             output: ['eventid', 'clock', 'name', 'severity'],
-            recent: true,
+            recent: false,
             sortfield: 'eventid',
             sortorder: 'DESC',
             suppressed: false,
@@ -390,9 +386,7 @@ class ZabbixAPI {
         }));
     }
 
-    async getAlertSeverity() {
-        const problems = await this.getAlerts();
-        
+    getAlertSeverity(problems) {
         // 获取当前语言
         const currentLang = (typeof i18n !== 'undefined' && i18n.currentLang) ? i18n.currentLang : 'zh';
         
@@ -436,7 +430,7 @@ class ZabbixAPI {
             .filter(item => item.value > 0);
     }
 
-    async getAlertHistory() {
+    async getAlertHistory({ includeEarlierProblems = false } = {}) {
         const now = Math.floor(Date.now() / 1000);
         const weekAgo = now - 7 * 24 * 60 * 60;
 
@@ -446,7 +440,10 @@ class ZabbixAPI {
             selectHosts: ['hostid', 'host', 'name'],
             source: 0,
             object: 0,
-            time_from: weekAgo,
+            ...(includeEarlierProblems ? {
+                problem_time_from: weekAgo,
+                problem_time_till: now
+            } : { time_from: weekAgo }),
             sortfield: ['clock', 'eventid'],
             sortorder: 'DESC',
             value: 1,
@@ -456,26 +453,27 @@ class ZabbixAPI {
         const problems = await this.request('event.get', eventParams);
 
         // 获取恢复事件（仅当有恢复事件ID时才请求）
-        const recoveryIds = problems.map(p => p.r_eventid).filter(id => id !== '0');
+        const recoveryIds = [...new Set(problems.map(p => p.r_eventid).filter(id => id && String(id) !== '0'))];
         let recoveryMap = new Map();
         if (recoveryIds.length > 0) {
             const recoveryEvents = await this.request('event.get', {
                 output: ['eventid', 'clock'],
                 eventids: recoveryIds
             });
-            recoveryMap = new Map(recoveryEvents.map(e => [e.eventid, e]));
+            recoveryMap = new Map(recoveryEvents.map(e => [String(e.eventid), Number(e.clock)]));
         }
 
         // 为每个问题添加恢复状态和持续时间
         return problems.map(problem => {
-            const recoveryEvent = recoveryMap.get(problem.r_eventid);
-            const endTime = recoveryEvent ? parseInt(recoveryEvent.clock) : now;
-            const duration = endTime - parseInt(problem.clock);
+            const resolved = Boolean(problem.r_eventid) && String(problem.r_eventid) !== '0';
+            const recoveryClock = recoveryMap.get(String(problem.r_eventid)) ?? null;
+            const endTime = resolved ? recoveryClock : now;
 
             return {
                 ...problem,
-                status: recoveryEvent ? '0' : '1',  // 0 表示已恢复，1 表示告警中
-                duration: duration  // 持续时间（秒）
+                status: resolved ? '0' : '1',
+                r_clock: recoveryClock,
+                duration: endTime == null ? null : endTime - Number(problem.clock)
             };
         });
     }
@@ -1131,6 +1129,7 @@ class ZabbixAPI {
 
                 return {
                     ...problem,
+                    hosts: trigger?.hosts || [],
                     hostId: host ? host.hostid : null,
                     hostName: host ? (host.name || host.host) : '未知主机',
                     hostIp: hostInterface ? (hostInterface.ip || hostInterface.dns) : '--',
@@ -1181,7 +1180,7 @@ class ZabbixAPI {
     async getItems(hostId, searchKey = '') {
         try {
             const params = {
-                output: ['itemid', 'hostid', 'name', 'key_', 'lastvalue', 'units'],
+                output: ['itemid', 'hostid', 'name', 'key_', 'lastvalue', 'units', 'value_type'],
                 hostids: hostId,
                 monitored: true,  // 只获取监控中的项目
                 status: 0         // 只获取启用的项目
@@ -1217,7 +1216,7 @@ class ZabbixAPI {
             if (hostIds.length === 0) return {};
 
             const params = {
-                output: ['itemid', 'hostid', 'name', 'key_', 'lastvalue', 'units'],
+                output: ['itemid', 'hostid', 'name', 'key_', 'lastvalue', 'units', 'value_type'],
                 hostids: hostIds,
                 monitored: true,
                 status: 0
@@ -1250,58 +1249,30 @@ class ZabbixAPI {
         }
     }
 
-    // 获取监控项的历史数据
-    async getHistory(itemId, valueType = 0, timeFrom = null, timeTill = null, limit = 100) {
-        try {
-            console.log(`API获取历史数据 - ItemID: ${itemId}, 类型: ${valueType}, 时间范围: ${timeFrom ? new Date(timeFrom * 1000).toLocaleString() : '不限'} - ${timeTill ? new Date(timeTill * 1000).toLocaleString() : '不限'}, 限制: ${limit}`);
-            
-            const params = {
-                output: 'extend',
-                itemids: itemId,
-                history: valueType,  // 0=float, 1=character, 2=log, 3=numeric(unsigned), 4=text
-                sortfield: 'clock',
-                sortorder: 'ASC',  // 改为升序，确保获取时间范围内的所有数据
-                limit: limit
-            };
+    async getHistory(itemId, valueType, timeFrom, timeTill, limit) {
+        return this.request('history.get', {
+            output: ['clock', 'value'],
+            itemids: itemId,
+            history: valueType,
+            time_from: timeFrom,
+            time_till: timeTill,
+            sortfield: 'clock',
+            sortorder: 'ASC',
+            ...(limit == null ? {} : { limit })
+        });
+    }
 
-            // 添加时间范围
-            if (timeFrom) {
-                params.time_from = timeFrom;
-            }
-            if (timeTill) {
-                params.time_till = timeTill;
-            }
+    async getHistoryRange(itemId, valueType, timeFrom, timeTill) {
+        const limit = 2000;
+        const rows = await this.getHistory(itemId, valueType, timeFrom, timeTill, limit);
+        if (rows.length < limit) return rows;
 
-            console.log(`API请求参数:`, params);
-            const history = await this.request('history.get', params);
-            console.log(`API返回历史数据条数: ${history ? history.length : 0}`);
-            
-            if (history && history.length > 0) {
-                console.log(`首条数据:`, {
-                    clock: history[0].clock,
-                    time: new Date(parseInt(history[0].clock) * 1000).toLocaleString(),
-                    value: history[0].value
-                });
-                console.log(`末条数据:`, {
-                    clock: history[history.length-1].clock,
-                    time: new Date(parseInt(history[history.length-1].clock) * 1000).toLocaleString(),
-                    value: history[history.length-1].value
-                });
-                
-                // 检查数据分布 - 统计每小时的数据点数量
-                const hourlyStats = {};
-                history.forEach(item => {
-                    const hour = new Date(parseInt(item.clock) * 1000).getHours();
-                    hourlyStats[hour] = (hourlyStats[hour] || 0) + 1;
-                });
-                console.log(`每小时数据点分布:`, hourlyStats);
-            }
-            
-            return history || [];
-        } catch (error) {
-            console.error(`Failed to get history for item ${itemId}:`, error);
-            return [];
-        }
+        // Zabbix includes both bounds. Split without overlapping timestamps.
+        if (timeFrom === timeTill) return this.getHistory(itemId, valueType, timeFrom, timeTill);
+        const midpoint = Math.floor((timeFrom + timeTill) / 2);
+        const first = await this.getHistoryRange(itemId, valueType, timeFrom, midpoint);
+        const second = await this.getHistoryRange(itemId, valueType, midpoint + 1, timeTill);
+        return first.concat(second);
     }
 
     // 获取主机的最新值
@@ -1340,4 +1311,4 @@ class ZabbixAPI {
             return {};
         }
     }
-} 
+}

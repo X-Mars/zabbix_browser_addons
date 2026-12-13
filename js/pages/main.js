@@ -1,23 +1,3 @@
-// 安全翻译工具函数
-function safeTranslate(key, zhFallback = '', enFallback = '') {
-    try {
-        if (typeof i18n !== 'undefined' && i18n.t) {
-            const translation = i18n.t(key);
-            if (translation && translation !== key) {
-                return translation;
-            }
-        }
-        
-        // 如果翻译失败，根据当前语言返回合适的fallback
-        const currentLang = (typeof i18n !== 'undefined' && i18n.currentLang) ? i18n.currentLang : 'zh';
-        return currentLang === 'en' ? (enFallback || zhFallback) : zhFallback;
-    } catch (e) {
-        console.warn(`Translation failed for key: ${key}`, e);
-        const currentLang = (typeof i18n !== 'undefined' && i18n.currentLang) ? i18n.currentLang : 'zh';
-        return currentLang === 'en' ? (enFallback || zhFallback) : zhFallback;
-    }
-}
-
 class Header {
     constructor() {
         this.init();
@@ -176,51 +156,41 @@ class ZabbixDashboard {
     }
 
     async loadDashboard() {
+        if (this.isLoading) return;
+        this.isLoading = true;
         try {
             const settings = await this.getSettings();
             const api = new ZabbixAPI(settings.apiUrl, atob(settings.apiToken), settings.zabbixVersion);
 
-            // 更新最后刷新时间
-            this.header.updateLastRefreshTime();
-
-            // 加载统计数据
-            const [hosts, alerts] = await Promise.all([
-                api.getHosts(),
-                api.getAlerts()
+            const [hostCount, alerts, trend, history] = await Promise.all([
+                api.getHostCount(),
+                api.getAlerts(),
+                api.getAlertTrend(),
+                api.getAlertHistory()
             ]);
 
-            // 更新统计卡片
-            document.getElementById('hostCount').textContent = hosts.length;
+            document.getElementById('hostCount').textContent = hostCount;
             document.getElementById('alertCount').textContent = alerts.length;
-
-            // 更新图表
-            await this.updateCharts(api);
-            // 更新告警历史
-            const history = await api.getAlertHistory();
+            this.updateCharts(trend, api.getAlertSeverity(alerts));
             this.updateAlertsList(history);
+            this.header.updateLastRefreshTime();
         } catch (error) {
             console.error('加载数据失败:', error);
+        } finally {
+            this.isLoading = false;
         }
     }
 
-    async updateCharts(api) {
-        // 更新趋势图
-        const trendData = await api.getAlertTrend();
+    updateCharts(trendData, severityData) {
         this.charts.trend = Charts.initTrendChart(
             document.getElementById('trendChart'),
             trendData
         );
 
-        // 更新严重程度分布图
-        const severityData = await api.getAlertSeverity();
         this.charts.severity = Charts.initSeverityChart(
             document.getElementById('severityChart'),
             severityData
         );
-
-        // 更新告警列表
-        const alerts = await api.getAlerts();
-        this.updateAlertsList(alerts);
     }
 
     updateAlertsList(alerts) {

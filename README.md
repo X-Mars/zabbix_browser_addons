@@ -12,10 +12,10 @@
 - 兼容环境：zabbix 6.0.48、zabbix 7.0.21、zabbix 7.4.6
 
 ## 项目截图
-![image](./assets/1.jpg)
-![image](./assets/cmdb.png)
-![image](./assets/10.png)
-![image](./assets/11.png)
+![image](./assets/screenshots/1.jpg)
+![image](./assets/screenshots/cmdb.png)
+![image](./assets/screenshots/10.png)
+![image](./assets/screenshots/11.png)
 
 ## 插件市场安装地址
 ### Chrome
@@ -46,8 +46,8 @@
 3. 开启"开发者模式"
 3. 点击"加载已解压的扩展程序"，选择项目目录
 
-![image](./assets/6.jpg)
-![image](./assets/7.jpg)
+![image](./assets/screenshots/6.jpg)
+![image](./assets/screenshots/7.jpg)
 
 ## 使用说明
 ### 初始配置
@@ -58,8 +58,8 @@
 
 3. 点击浏览器工具栏的插件图标即可使用
 
-![image](./assets/8.jpg)
-![image](./assets/9.jpg)
+![image](./assets/screenshots/8.jpg)
+![image](./assets/screenshots/9.jpg)
 
 ### 功能使用
 - 监控面板：展示关键监控指标

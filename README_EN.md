@@ -13,10 +13,10 @@ This is a Chrome/Edge browser extension for the Zabbix monitoring system, provid
 - Compatible environments: Zabbix 6.0.48, Zabbix 7.0.21, Zabbix 7.4.6
 
 ## Screenshots
-![image](./assets/1.jpg)
-![image](./assets/cmdb_en.png)
-![image](./assets/10.png)
-![image](./assets/11.png)
+![image](./assets/screenshots/1.jpg)
+![image](./assets/screenshots/cmdb_en.png)
+![image](./assets/screenshots/10.png)
+![image](./assets/screenshots/11.png)
 
 ## Webstore Url
 ### Chrome
@@ -35,8 +35,8 @@ This is a Chrome/Edge browser extension for the Zabbix monitoring system, provid
 3. Enable "Developer mode"
 4. Click "Load unpacked" and select the project directory
 
-![image](./assets/6.jpg)
-![image](./assets/7_en.jpg)
+![image](./assets/screenshots/6.jpg)
+![image](./assets/screenshots/7_en.jpg)
 
 ## Usage Guide
 ### Initial Setup
@@ -47,8 +47,8 @@ This is a Chrome/Edge browser extension for the Zabbix monitoring system, provid
 
 2. Click the extension icon in the browser toolbar to start using
 
-![image](./assets/8_en.jpg)
-![image](./assets/9_en.jpg)
+![image](./assets/screenshots/8_en.jpg)
+![image](./assets/screenshots/9_en.jpg)
 
 ### Features
 - Dashboard: Display key monitoring metrics

@@ -2,8 +2,9 @@
  * Dashboard3 - 综合监控大屏
  * 集成展示主机、告警、资源使用率等综合监控数据
  */
-class ComprehensiveDashboard {
+class ComprehensiveDashboard extends BaseDashboard {
     constructor() {
+        super();
         this.charts = {};
         this.data = {
             hosts: [],
@@ -16,18 +17,6 @@ class ComprehensiveDashboard {
         this.alertScrollTimer = null;
     }
 
-    async getSettings() {
-        return new Promise((resolve, reject) => {
-            chrome.storage.sync.get(['apiUrl', 'apiToken', 'refreshInterval', 'zabbixVersion'], (result) => {
-                if (chrome.runtime.lastError) {
-                    reject(chrome.runtime.lastError);
-                } else {
-                    resolve(result);
-                }
-            });
-        });
-    }
-
     async initialize() {
         this.applyI18n();
         await this.fetchData();
@@ -38,24 +27,7 @@ class ComprehensiveDashboard {
     }
 
     applyI18n() {
-        document.title = i18n.t('pageTitle.screen3');
-        const elements = document.querySelectorAll('[data-i18n]');
-        elements.forEach(el => {
-            const key = el.getAttribute('data-i18n');
-            if (key) {
-                el.textContent = i18n.t(key);
-            }
-        });
-    }
-
-    initWindowResize() {
-        window.addEventListener('resize', () => {
-            Object.values(this.charts).forEach(chart => {
-                if (chart && typeof chart.resize === 'function') {
-                    chart.resize();
-                }
-            });
-        });
+        super.applyI18n('pageTitle.screen3');
     }
 
     async fetchData() {
@@ -749,85 +721,21 @@ class ComprehensiveDashboard {
     }
 
     updateLastRefreshTime() {
-        setTimeout(() => {
-            const now = new Date();
-            const timeString = now.toLocaleTimeString(i18n.currentLang === 'zh' ? 'zh-CN' : 'en-US', {
-                hour: '2-digit',
-                minute: '2-digit',
-                second: '2-digit',
-                hour12: false
-            });
-
-            // 更新 header 刷新时间
-            if (window.headerInstance && typeof window.headerInstance.updateLastRefreshTime === 'function') {
-                window.headerInstance.updateLastRefreshTime();
-            } else {
-                const el = document.getElementById('lastRefreshTime');
-                if (el) {
-                    el.textContent = i18n.t('dashboard3.lastRefreshTime').replace('{time}', timeString);
-                }
-            }
-
-            // 更新左上角刷新时间
-            const refreshEl = document.getElementById('dashboardRefreshTime3');
-            if (refreshEl) {
-                const valueEl = refreshEl.querySelector('.refresh-value');
-                if (valueEl) valueEl.textContent = timeString;
-            }
-        }, 100);
+        super.updateLastRefreshTime('dashboardRefreshTime3', 'dashboard3.lastRefreshTime');
     }
 
     async startAutoRefresh() {
-        try {
-            const settings = await this.getSettings();
-            const refreshIntervalMs = parseInt(settings.refreshInterval, 10) || 30000;
-            console.log(`Dashboard3 auto refresh: ${refreshIntervalMs / 1000}s`);
-
-            this.refreshInterval = setInterval(() => {
-                console.log('Auto refreshing comprehensive dashboard...');
-                this.fetchData();
-            }, refreshIntervalMs);
-        } catch (error) {
-            console.error('Failed to start auto refresh:', error);
-            this.refreshInterval = setInterval(() => {
-                this.fetchData();
-            }, 30000);
-        }
+        await super.startAutoRefresh(() => this.fetchData());
     }
 
     destroy() {
         this.stopAlertScroll();
-        if (this.refreshInterval) {
-            clearInterval(this.refreshInterval);
-        }
-        Object.values(this.charts).forEach(chart => {
-            if (chart && typeof chart.dispose === 'function') {
-                chart.dispose();
-            }
-        });
+        super.destroy();
     }
 }
 
-// 页面加载后初始化
 document.addEventListener('DOMContentLoaded', async () => {
     console.log('Initializing Comprehensive Dashboard (dashboard3)...');
-
-    // 等待 header 加载
-    let attempts = 0;
-    while (!window.headerInstance && attempts < 50) {
-        await new Promise(resolve => setTimeout(resolve, 100));
-        attempts++;
-    }
-
-    const dashboard = new ComprehensiveDashboard();
-    await dashboard.initialize();
+    const dashboard = await initDashboardPage(ComprehensiveDashboard);
     console.log('Comprehensive Dashboard initialized successfully');
-
-    window.dashboardInstance = dashboard;
-
-    window.addEventListener('beforeunload', () => {
-        if (window.dashboardInstance) {
-            window.dashboardInstance.destroy();
-        }
-    });
 });

@@ -20,16 +20,6 @@ const translations = {
         'saveSettings': '保存设置',
         'close': '关闭',
 
-        // 导航菜单
-        'nav': {
-            'dashboard': '仪表盘',
-            'cmdb': 'CMDB',
-            'bigScreen': '大屏展示',
-            'screen1': '告警监控大屏',
-            'screen2': '资源监控大屏',
-            'screen3': '综合监控大屏',
-            'screen4': '服务可用性大屏'
-        },
         // CMDB 页面
         'cmdb': {
             'searchByHostOrIP': '按主机名或IP搜索',
@@ -155,25 +145,6 @@ const translations = {
         'cpuUsage': 'CPU使用率',
         'memoryUsage': '内存使用率',
         'alerts': '当前告警',
-
-        // 设置相关
-        'settings': {
-            'title': '设置',
-            'apiUrl': 'ZABBIX API URL:',
-            'apiToken': 'ZABBIX API TOKEN:',
-            'refreshInterval': '刷新间隔',
-            'buttons': {
-                'test': '测试连接',
-                'save': '保存设置'
-            },
-            'messages': {
-                'lastRefresh': '最后刷新时间: {time}',
-                'connectionSuccess': '连接测试成功',
-                'connectionFailed': '连接测试失败: {error}',
-                'settingsSaved': '设置已保存',
-                'savingSettings': '正在保存设置...'
-            }
-        },
 
         // 时间相关
         'time': {
@@ -334,6 +305,7 @@ const translations = {
             },
             'messages': {
                 'noHostData': '未找到主机数据',
+                'noHistoryData': '暂无历史数据',
                 'refreshIntervalUpdated': '刷新间隔已更新为 {seconds} 秒',
                 'apiReinitialized': 'API设置已更新',
                 'reinitializeApiFailed': '重新初始化API失败: {error}',
@@ -443,14 +415,14 @@ const translations = {
         'dashboard4': {
             'title': '服务可用性大屏',
             'monitoredHosts': '监控主机',
-            'availabilityRate': '可用率',
+            'availabilityRate': '无活动告警主机占比',
             'activeProblems': '活动问题',
             'resolvedToday': '今日已恢复',
             'hostGroups': '主机组',
             'alertHeatmap': '7天告警时段热力图',
             'severityRadar': '告警级别雷达',
             'groupProblems': '主机组问题分布',
-            'availabilityTrend': '24小时可用率趋势',
+            'availabilityTrend': '24小时无活动告警主机占比趋势',
             'topProblemHosts': '问题主机 TOP',
             'recentEvents': '实时事件流',
             'noEvents': '暂无事件',
@@ -484,17 +456,6 @@ const translations = {
         'testConnection': 'Test Connection',
         'saveSettings': 'Save Settings',
         'close': 'Close',
-
-        // Navigation menu
-        'nav': {
-            'dashboard': 'Dashboard',
-            'cmdb': 'CMDB',
-            'bigScreen': 'Big Screen',
-            'screen1': 'Alert Monitoring Screen',
-            'screen2': 'Resource Monitoring Screen',
-            'screen3': 'Comprehensive Monitoring Screen',
-            'screen4': 'Service Availability Screen'
-        },
 
         // CMDB Page
         'cmdb': {
@@ -620,25 +581,6 @@ const translations = {
         'cpuUsage': 'CPU Usage',
         'memoryUsage': 'Memory Usage',
         'alerts': 'Alerting',
-
-        // Settings related
-        'settings': {
-            'title': 'Settings',
-            'apiUrl': 'ZABBIX API URL:',
-            'apiToken': 'ZABBIX API TOKEN:',
-            'refreshInterval': 'Refresh Interval',
-            'buttons': {
-                'test': 'Test Connection',
-                'save': 'Save Settings'
-            },
-            'messages': {
-                'lastRefresh': 'Last Refresh: {time}',
-                'connectionSuccess': 'Connection test successful',
-                'connectionFailed': 'Connection test failed: {error}',
-                'settingsSaved': 'Settings saved',
-                'savingSettings': 'Saving settings...'
-            }
-        },
 
         // Time related
         'time': {
@@ -797,6 +739,7 @@ const translations = {
             },
             'messages': {
                 'noHostData': 'No host data found',
+                'noHistoryData': 'No history data',
                 'refreshIntervalUpdated': 'Refresh interval updated to {seconds} seconds',
                 'apiReinitialized': 'API settings updated',
                 'reinitializeApiFailed': 'Failed to reinitialize API: {error}',
@@ -898,14 +841,14 @@ const translations = {
         'dashboard4': {
             'title': 'Service Availability Dashboard',
             'monitoredHosts': 'Monitored Hosts',
-            'availabilityRate': 'Availability',
+            'availabilityRate': 'Hosts Without Active Problems',
             'activeProblems': 'Active Problems',
             'resolvedToday': 'Resolved Today',
             'hostGroups': 'Host Groups',
             'alertHeatmap': '7-Day Alert Heatmap',
             'severityRadar': 'Severity Radar',
             'groupProblems': 'Group Problems',
-            'availabilityTrend': '24h Availability Trend',
+            'availabilityTrend': 'Hosts Without Active Problems (24h)',
             'topProblemHosts': 'Top Problem Hosts',
             'recentEvents': 'Event Feed',
             'noEvents': 'No Events',
@@ -952,4 +895,4 @@ class I18n {
     }
 }
 
-const i18n = new I18n(); 
+const i18n = new I18n();
