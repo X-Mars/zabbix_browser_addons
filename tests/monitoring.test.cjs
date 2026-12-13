@@ -12,9 +12,10 @@ function loadScripts(files, globals = {}) {
         console: { log() {}, warn() {}, error() {} },
         window: { addEventListener() {} },
         document: { addEventListener() {} },
+        navigator: { languages: ['en-US'] },
         ...globals
     });
-    for (const file of ['js/core/api.js', ...files]) {
+    for (const file of ['js/core/locales.js', 'js/core/i18n.js', 'js/core/api.js', ...files]) {
         vm.runInContext(readFileSync(join(__dirname, '..', file), 'utf8'), context, { filename: file });
     }
     return context;
@@ -33,7 +34,6 @@ test('the overview shares one active alert query and renders the recovery time',
                 return elements.get(id);
             }
         },
-        i18n: { currentLang: 'en' },
         safeTranslate: (_, zh, en) => en || zh,
         Charts: {
             initTrendChart() {},
@@ -258,4 +258,108 @@ test('CMDB replaces the API client when the token changes at the same URL', asyn
     assert.notEqual(updated, original);
     assert.equal(updated.token, 'new');
     assert.equal(updated.zabbixVersion, null);
+});
+
+test('CMDB merges and deduplicates host and inherited tag options, including empty values', async () => {
+    const context = loadScripts(['js/pages/cmdb.js']);
+    const Page = vm.runInContext('CMDBPage', context);
+    const page = Object.create(Page.prototype);
+    const key = 'env:site';
+    const value = 'prod="east"';
+    const tag = { tag: key, value };
+    const api = {
+        request: async (method, params) => {
+            assert.equal(method, 'host.get');
+            assert.deepEqual([...params.selectTags], ['tag', 'value']);
+            assert.deepEqual([...params.selectInheritedTags], ['tag', 'value']);
+            return [{ tags: [tag, { tag: 'backup', value: '' }], inheritedTags: [tag] },
+                { inheritedTags: [{ tag: 'target', value: 'linux' }, { tag: 'target', value: 'linux ' }] }];
+        }
+    };
+
+    const options = new Map(await page.getHostTagOptions(api));
+    assert.equal(options.size, 4);
+    assert.equal(options.get(JSON.stringify(['backup', ''])), 'backup (empty value)');
+    assert.equal(options.get(JSON.stringify([key, value])), `${key}: ${value}`);
+    assert.equal(options.get(JSON.stringify(['target', 'linux'])), 'target: linux');
+    assert.equal(options.get(JSON.stringify(['target', 'linux '])), 'target: "linux "');
+});
+
+test('CMDB matches exact tag pairs in name and IP search results alongside group and interface filters', async () => {
+    const context = loadScripts(['js/pages/cmdb.js']);
+    const Page = vm.runInContext('CMDBPage', context);
+    const page = Object.create(Page.prototype);
+    const calls = [];
+    const api = {
+        request: async (method, params) => {
+            calls.push({ method, params });
+            if (method === 'hostinterface.get') {
+                return ['ip-host', 'name-host', 'similar-host'].map(hostid => ({ hostid }));
+            }
+            if (params.search) {
+                return [{ hostid: 'name-host', interfaces: [{ type: '2' }], tags: [{ tag: 'backup', value: '' }] }];
+            }
+            return [
+                { hostid: 'ip-host', interfaces: [{ type: 1 }], inheritedTags: [{ tag: 'backup', value: '' }] },
+                { hostid: 'similar-host', interfaces: [{ type: '1' }], tags: [{ tag: 'backup', value: 'daily' }] }
+            ];
+        }
+    };
+
+    const ids = await page.getFilteredHostIds(api, 'matching', '5', 'agent', JSON.stringify(['backup', '']));
+    assert.deepEqual([...ids], ['ip-host']);
+    assert.equal(calls.length, 3);
+    for (const { params } of calls.filter(call => call.method === 'host.get')) {
+        assert.deepEqual([...params.groupids], ['5']);
+        assert.deepEqual([...params.selectInterfaces], ['type']);
+        assert.deepEqual([...params.selectTags], ['tag', 'value']);
+        assert.deepEqual([...params.selectInheritedTags], ['tag', 'value']);
+        assert.equal(params.tags, undefined);
+    }
+    assert.deepEqual([...calls[2].params.hostids], ['ip-host', 'similar-host']);
+});
+
+test('CMDB keeps tag name and value on the same pair and distinguishes case and whitespace', async () => {
+    const context = loadScripts(['js/pages/cmdb.js']);
+    const Page = vm.runInContext('CMDBPage', context);
+    const page = Object.create(Page.prototype);
+    const api = {
+        request: async () => [
+            { hostid: 'direct', tags: [{ tag: 'env', value: 'prod' }] },
+            { hostid: 'inherited', inheritedTags: [{ tag: 'env', value: 'prod' }] },
+            { hostid: 'similar', tags: [{ tag: 'env', value: 'prod-east' }] },
+            { hostid: 'different-case', tags: [{ tag: 'Env', value: 'prod' }, { tag: 'env', value: 'Prod' }] },
+            { hostid: 'trailing-space', inheritedTags: [{ tag: 'env', value: 'prod ' }] },
+            { hostid: 'split', tags: [{ tag: 'env', value: 'dev' }], inheritedTags: [{ tag: 'region', value: 'prod' }] },
+            { hostid: 'untagged' }
+        ]
+    };
+
+    const ids = await page.getFilteredHostIds(api, '', '', '', JSON.stringify(['env', 'prod']));
+    assert.deepEqual([...ids], ['direct', 'inherited']);
+});
+
+test('CMDB group totals count each group once across all matching hosts', async () => {
+    const context = loadScripts(['js/pages/cmdb.js']);
+    const Page = vm.runInContext('CMDBPage', context);
+    const page = Object.create(Page.prototype);
+    const groups = [{ groupid: '1' }, { groupid: '2' }];
+
+    for (const [version, parameter, field] of [[6, 'selectGroups', 'groups'], [7, 'selectHostGroups', 'hostgroups']]) {
+        let hostParams;
+        const api = {
+            getMajorVersion: () => version,
+            request: async (method, params) => {
+                if (method !== 'host.get') return [];
+                hostParams = params;
+                return [{ hostid: 'one', [field]: groups }, { hostid: 'two', [field]: [groups[0]] }];
+            }
+        };
+
+        const stats = await page.computeGlobalStats(api, ['one', 'two']);
+        assert.deepEqual([...hostParams.hostids], ['one', 'two']);
+        assert.deepEqual([...hostParams[parameter]], ['groupid']);
+        assert.equal(stats.totalGroups, 2);
+        assert.equal((await page.computeGlobalStats(api, [])).totalGroups, 0);
+    }
 });

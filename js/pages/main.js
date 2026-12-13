@@ -4,14 +4,12 @@ class Header {
     }
 
     init() {
-        this.settingsBtn = document.getElementById('settingsBtn');
         this.lastRefreshTimeElement = document.getElementById('lastRefreshTime');
         this.settingsModal = document.getElementById('settingsModal');
         this.closeModalBtn = document.getElementById('closeModal');
         this.hostsModal = document.getElementById('hostsModal');
         
         this.initNavigation();
-        this.initSettingsButton();
         this.initSettingsModal();
 
         // 只在仪表盘页面初始化主机卡片点击事件
@@ -33,15 +31,6 @@ class Header {
                 e.currentTarget.classList.add('active');
             });
         });
-    }
-
-    initSettingsButton() {
-        if (this.settingsBtn) {
-            this.settingsBtn.addEventListener('click', () => {
-                // 使用 settingsManager 显示设置对话框
-                window.settingsManager?.showDialog();
-            });
-        }
     }
 
     initSettingsModal() {
@@ -75,14 +64,13 @@ class Header {
     updateLastRefreshTime() {
         if (this.lastRefreshTimeElement) {
             const now = new Date();
-            const timeStr = now.toLocaleTimeString('zh-CN', {
+            const timeStr = now.toLocaleTimeString(i18n.locale, {
                 hour: '2-digit',
                 minute: '2-digit',
                 second: '2-digit',
                 hour12: false
             });
-            const template = i18n.t('settings.messages.lastRefresh');
-            this.lastRefreshTimeElement.textContent = template.replace('{time}', timeStr);
+            this.lastRefreshTimeElement.textContent = i18n.t('settings.messages.lastRefresh', { time: timeStr });
         }
     }
 }
@@ -123,10 +111,9 @@ class RefreshManager {
 
 class ZabbixDashboard {
     constructor() {
-        this.header = new Header();
+        this.header = window.headerInstance || new Header();
         this.refreshManager = new RefreshManager(() => this.loadDashboard());
         this.init();
-        this.initI18n();
         this.charts = {};
         this.initHostsModal();
         this.currentSort = {
@@ -198,7 +185,7 @@ class ZabbixDashboard {
         // console.log(alerts);
         tbody.innerHTML = alerts.map(alert => `
             <tr>
-                <td>${alert.hosts?.[0]?.name || '未知主机'}</td>
+                <td>${alert.hosts?.[0]?.name || i18n.t('common.unknownHost')}</td>
                 <td>${alert.name}</td>
                 <td><span class="severity-tag ${this.getSeverityClass(alert.severity)}">${this.getSeverityName(alert.severity)}</span></td>
                 <td><span class="status-tag ${this.getStatusClass(alert.status)}">${this.getStatusName(alert.status)}</span></td>
@@ -222,42 +209,7 @@ class ZabbixDashboard {
     }
 
     getSeverityName(severity) {
-        const fallbackTexts = {
-            zh: {
-                'notClassified': '未分类',
-                'info': '信息',
-                'warning': '警告',
-                'average': '一般',
-                'high': '高',
-                'disaster': '灾难'
-            },
-            en: {
-                'notClassified': 'Not classified',
-                'info': 'Information',
-                'warning': 'Warning',
-                'average': 'Average',
-                'high': 'High',
-                'disaster': 'Disaster'
-            }
-        };
-        
-        const severityKey = this.getSeverityKey(severity);
-        const currentLang = (typeof i18n !== 'undefined' && i18n.currentLang) ? i18n.currentLang : 'zh';
-        const fallback = fallbackTexts[currentLang]?.[severityKey] || fallbackTexts.zh[severityKey] || '未知';
-        
-        return safeTranslate(`severity.${severityKey}`, fallback, fallbackTexts.en[severityKey] || 'Unknown');
-    }
-
-    getSeverityKey(severity) {
-        const keys = {
-            '0': 'notClassified',  // Not classified
-            '1': 'information',    // Information
-            '2': 'warning',        // Warning
-            '3': 'average',        // Average
-            '4': 'high',          // High
-            '5': 'disaster'       // Disaster
-        };
-        return keys[severity] || 'notClassified';
+        return i18n.t('severity.' + (ZABBIX_SEVERITY_KEYS[severity] || ZABBIX_SEVERITY_KEYS[0]));
     }
 
     formatTime(timestamp) {
@@ -270,7 +222,7 @@ class ZabbixDashboard {
     }
 
     getAckName(acknowledged) {
-        return acknowledged === '1' ? '已确认' : '未确认';
+        return i18n.t(acknowledged === '1' ? 'common.acknowledged' : 'common.unacknowledged');
     }
 
     async getSettings() {
@@ -302,23 +254,7 @@ class ZabbixDashboard {
     }
 
     getStatusName(status) {
-        const statusKey = status === '0' ? 'resolved' : 'problem';
-        const fallbackTexts = {
-            zh: {
-                'resolved': '已恢复',
-                'problem': '告警中'
-            },
-            en: {
-                'resolved': 'Resolved',
-                'problem': 'Problem'
-            }
-        };
-        
-        const currentLang = (typeof i18n !== 'undefined' && i18n.currentLang) ? i18n.currentLang : 'zh';
-        const zhFallback = fallbackTexts.zh[statusKey];
-        const enFallback = fallbackTexts.en[statusKey];
-        
-        return safeTranslate(`statusTag.${statusKey}`, zhFallback, enFallback);
+        return i18n.t(status === '0' ? 'statusTag.resolved' : 'statusTag.problem');
     }
 
     formatDuration(seconds) {
@@ -514,11 +450,11 @@ class ZabbixDashboard {
         const minutes = Math.floor((seconds % (60 * 60)) / 60);
         
         let result = '';
-        if (days > 0) result += `${days}天 `;
-        if (hours > 0) result += `${hours}小时 `;
-        if (minutes > 0) result += `${minutes}分钟`;
+        if (days > 0) result += `${days}${i18n.t('time.days')} `;
+        if (hours > 0) result += `${hours}${i18n.t('time.hours')} `;
+        if (minutes > 0) result += `${minutes}${i18n.t('time.minutes')}`;
         
-        return result.trim() || '小于1分钟';
+        return result.trim() || i18n.t('time.lessThanOneMinute');
     }
 
     // 初始化放大图表的模态框
@@ -705,7 +641,7 @@ class ZabbixDashboard {
 
     // 添加格式化时间方法
     formatHistoryTime(timestamp) {
-        return new Date(timestamp * 1000).toLocaleString('zh-CN', {
+        return new Date(timestamp * 1000).toLocaleString(i18n.locale, {
             month: '2-digit',
             day: '2-digit',
             hour: '2-digit',
@@ -713,15 +649,7 @@ class ZabbixDashboard {
         });
     }
 
-    initI18n() {
-        // 更新页面标题
-        document.title = i18n.t('pageTitle.dashboard');
-        // 初始化所有带有 data-i18n 属性的元素
-        document.querySelectorAll('[data-i18n]').forEach(element => {
-            const key = element.getAttribute('data-i18n');
-            element.textContent = i18n.t(key);
-        });
-    }
+
 }
 
 // 新增 ZabbixHosts 类
@@ -730,21 +658,9 @@ class ZabbixHosts {
         this.header = new Header();
         this.hosts = [];                // 存储所有主机数据
         this.refreshManager = new RefreshManager(() => this.refreshHostsList());
-        this.initI18n();  // 初始化国际化
         this.init();
         this.initModals();  // 初始化主机详情和图表放大模态框
         this.initAlertDetailModal();  // 初始化告警详情模态框
-    }
-
-    // 初始化国际化
-    initI18n() {
-        // 更新页面标题（hosts 页面已移除，使用 CMDB 标题作为替代）
-        document.title = i18n.t('pageTitle.cmdb');
-        document.querySelectorAll('[data-i18n]').forEach(element => {
-            const key = element.getAttribute('data-i18n');
-            const translation = i18n.t(key);
-            element.textContent = translation;
-        });
     }
 
     // 添加初始化模态框方法
@@ -813,7 +729,7 @@ class ZabbixHosts {
             const lastRefreshTimeElement = document.getElementById('lastRefreshTime');
             if (lastRefreshTimeElement) {
                 const now = new Date();
-                const timeStr = now.toLocaleTimeString(i18n.currentLang === 'zh' ? 'zh-CN' : 'en-US', {
+                const timeStr = now.toLocaleTimeString(i18n.locale, {
                     hour: '2-digit',
                     minute: '2-digit',
                     second: '2-digit',
@@ -852,13 +768,13 @@ class ZabbixHosts {
         if (tbody) {
             tbody.innerHTML = hosts.map(host => {
                 // 格式化 CPU 使用率
-                const cpuUsage = host.cpu ? getProgressBarHTML(host.cpu) : '未知';
+                const cpuUsage = host.cpu ? getProgressBarHTML(host.cpu) : i18n.t('common.unknown');
                 // 格式化内存使用率
-                const memoryUsage = host.memory ? getProgressBarHTML(host.memory) : '未知';
+                const memoryUsage = host.memory ? getProgressBarHTML(host.memory) : i18n.t('common.unknown');
                 // 格式化告警信息
                 const alerts = host.alerts ? 
                     `<span class="alert-count" style="cursor: pointer" data-host-id="${host.hostid}">${host.alerts}</span>` : 
-                    '无';
+                    i18n.t('common.none');
 
                 return `
                     <tr>
@@ -868,10 +784,10 @@ class ZabbixHosts {
                             </a>
                         </td>
                         <td>${host.hostname}</td>
-                        <td>${host.ip || '未知'}</td>
-                        <td class="system-info"><span>${host.os || '未知'}</span></td>
-                        <td>${host.cpuCores || '未知'}</td>
-                        <td>${host.memoryTotal || '未知'}</td>
+                        <td>${host.ip || i18n.t('common.unknown')}</td>
+                        <td class="system-info"><span>${host.os || i18n.t('common.unknown')}</span></td>
+                        <td>${host.cpuCores || i18n.t('common.unknown')}</td>
+                        <td>${host.memoryTotal || i18n.t('common.unknown')}</td>
                         <td style="min-width: 150px">${cpuUsage}</td>
                         <td style="min-width: 150px">${memoryUsage}</td>
                         <td>${alerts}</td>
@@ -1262,7 +1178,7 @@ class ZabbixHosts {
 
     // 添加 formatHistoryTime 方法
     formatHistoryTime(timestamp) {
-        return new Date(timestamp * 1000).toLocaleString('zh-CN', {
+        return new Date(timestamp * 1000).toLocaleString(i18n.locale, {
             month: '2-digit',
             day: '2-digit',
             hour: '2-digit',
@@ -1275,7 +1191,7 @@ class ZabbixHosts {
         const tbody = document.getElementById('alertsList');
         
         modal.style.display = 'flex';
-        tbody.innerHTML = '<tr><td colspan="4" style="text-align: center;">加载中...</td></tr>';
+        tbody.innerHTML = `<tr><td colspan="4" style="text-align: center;">${i18n.t('common.loading')}</td></tr>`;
         
         try {
             const settings = await this.getSettings();
@@ -1283,7 +1199,7 @@ class ZabbixHosts {
             const alerts = await api.getHostAlerts(hostId);
             
             if (alerts.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="4" style="text-align: center;">暂无告警</td></tr>';
+                tbody.innerHTML = `<tr><td colspan="4" style="text-align: center;">${i18n.t('common.noAlerts')}</td></tr>`;
                 return;
             }
             
@@ -1299,7 +1215,7 @@ class ZabbixHosts {
             
         } catch (error) {
             console.error('Failed to load alerts:', error);
-            tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: red;">加载失败</td></tr>';
+            tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: red;">${i18n.t('errors.loadFailed')}</td></tr>`;
         }
     }
 
@@ -1323,42 +1239,10 @@ class ZabbixHosts {
     }
 }
 
-// 确保在 DOM 加载完成后再初始化
-document.addEventListener('DOMContentLoaded', async function() {
-    // 先初始化国际化
-    if (typeof i18n !== 'undefined' && i18n.t) {
-        document.querySelectorAll('[data-i18n]').forEach(element => {
-            const key = element.getAttribute('data-i18n');
-            const translation = i18n.t(key);
-            element.textContent = translation;
-            // console.log(`国际化翻译: ${key} -> ${translation}`); // 调试日志
-        });
-    }
-    
-    // 加载头部（通过 header.js 动态生成）
-    if (typeof loadHeader === 'function') {
-        await loadHeader();
-    }
-    
-    // 在header加载完成后应用国际化并初始化导航
-    if (typeof initializeI18n === 'function') {
-        initializeI18n();
-    }
-    
-    // 创建全局header实例
+document.addEventListener('DOMContentLoaded', () => {
     window.headerInstance = new Header();
-    
-    // 确保 settingsManager 已经初始化（仅在 Settings 可用时实例化）
-    if (!window.settingsManager && typeof Settings !== 'undefined') {
-        window.settingsManager = new Settings();
-    }
-    
-    const currentPath = window.location.pathname;
-    if (currentPath.includes('index.html') || currentPath === '/') {
-        new ZabbixDashboard();
-    } else if (currentPath.includes('cmdb.html')) {
-        // CMDB 页面由 js/cmdb.js 在 DOMContentLoaded 时自行初始化
-    }
+    const path = window.location.pathname;
+    if (path === '/' || path.endsWith('/index.html')) new ZabbixDashboard();
 });
 
 function getProgressBarHTML(value) {

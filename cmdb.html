@@ -50,6 +50,15 @@
                     <option value="jmx" data-i18n="cmdbInterfaceNames.jmx">JMX</option>
                 </select>
             </div>
+            <div class="filter-item">
+                <label for="tagFilter">
+                    <i class="fas fa-tag"></i>
+                    <span data-i18n="cmdb.hostTag">主机标签</span>
+                </label>
+                <select id="tagFilter" class="filter-select">
+                    <option value="" data-i18n="cmdb.allTags">所有标签</option>
+                </select>
+            </div>
         </div>
 
         <!-- 统计卡片区域 -->
@@ -140,6 +149,7 @@
         <div id="paginationBottom"></div>
     </div>
 
+    <script src="js/core/locales.js"></script>
     <script src="js/core/i18n.js"></script>
     <script src="js/core/utils.js"></script>
     <script src="js/core/api.js"></script>

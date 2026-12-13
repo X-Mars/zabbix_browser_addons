@@ -19,18 +19,24 @@
     padding: 1.25rem 1.5rem;
     margin-bottom: 1.5rem;
     box-shadow: var(--shadow-sm);
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 1.5rem;
-    align-items: center;
-    flex-wrap: wrap;
+    align-items: end;
 }
 
 .filter-item {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
-    flex: 1 1 0;
     min-width: 0;
+}
+
+@media (max-width: 640px) {
+    .filter-section {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.75rem;
+    }
 }
 
 .filter-item label {
@@ -118,7 +124,13 @@
 .stat-icon.orange { background: #fff7ed; color: #ea580c; }
 .stat-icon.red { background: #fef2f2; color: var(--danger-color); }
 
-.stat-info { display: flex; flex-direction: column; }
+.stat-info {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    text-align: right;
+}
 .stat-label { font-size: 0.875rem; color: var(--gray-600); }
 .stat-value { font-size: 1.5rem; font-weight: 600; color: var(--gray-800); }
 

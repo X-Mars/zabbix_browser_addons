@@ -1,3 +1,5 @@
+const ZABBIX_SEVERITY_KEYS = ['notClassified', 'information', 'warning', 'average', 'high', 'disaster'];
+
 /**
  * Zabbix API客户端类
  * 兼容 Zabbix 6.0、7.0 和 7.4+
@@ -162,7 +164,7 @@ class ZabbixAPI {
             return { success: true, version: version };
         } catch (error) {
             console.error('Connection test failed:', error);
-            throw new Error('连接失败：' + error.message);
+            throw new Error(i18n.t('settings.messages.connectionError', { error: error.message }));
         }
     }
 
@@ -387,47 +389,16 @@ class ZabbixAPI {
     }
 
     getAlertSeverity(problems) {
-        // 获取当前语言
-        const currentLang = (typeof i18n !== 'undefined' && i18n.currentLang) ? i18n.currentLang : 'zh';
-        
-        // 多语言严重性名称映射
-        const severityNames = {
-            zh: {
-                '0': '未分类',
-                '1': '信息',
-                '2': '警告',
-                '3': '一般严重',
-                '4': '严重',
-                '5': '灾难'
-            },
-            en: {
-                '0': 'Not classified',
-                '1': 'Information',
-                '2': 'Warning',
-                '3': 'Average',
-                '4': 'High',
-                '5': 'Disaster'
-            }
-        };
-
-        // 初始化所有严重级别的计数为0
-        const severityCounts = Object.keys(severityNames[currentLang]).reduce((acc, severity) => {
-            acc[severity] = 0;
-            return acc;
-        }, {});
-
-        // 统计各严重级别的数量
-        problems.forEach(problem => {
-            severityCounts[problem.severity]++;
-        });
-
-        // 转换为图表数据格式
-        return Object.entries(severityCounts)
-            .map(([severity, count]) => ({
-                name: severityNames[currentLang][severity],
-                value: count
-            }))
-            .filter(item => item.value > 0);
+        const counts = new Map();
+        for (const { severity } of problems) {
+            const code = String(severity);
+            counts.set(code, (counts.get(code) || 0) + 1);
+        }
+        return ZABBIX_SEVERITY_KEYS.map((key, severity) => ({
+            severity,
+            name: i18n.t('severity.' + key),
+            value: counts.get(String(severity)) || 0
+        })).filter(item => item.value > 0);
     }
 
     async getAlertHistory({ includeEarlierProblems = false } = {}) {
@@ -789,7 +760,7 @@ class ZabbixAPI {
 
     // 格式化时间
     formatHistoryTime(timestamp) {
-        return new Date(timestamp * 1000).toLocaleString('zh-CN', {
+        return new Date(timestamp * 1000).toLocaleString(i18n.locale, {
             month: '2-digit',
             day: '2-digit',
             hour: '2-digit',
@@ -858,19 +829,15 @@ class ZabbixAPI {
     }
 
     getSeverityName(severity) {
-        const severities = {
-            '0': { name: '未分类', class: 'severity-not-classified' },
-            '1': { name: '信息', class: 'severity-information' },
-            '2': { name: '警告', class: 'severity-warning' },
-            '3': { name: '一般', class: 'severity-average' },
-            '4': { name: '严重', class: 'severity-high' },
-            '5': { name: '灾难', class: 'severity-disaster' }
+        const key = ZABBIX_SEVERITY_KEYS.at(/^[0-5]$/.test(severity) ? Number(severity) : 0);
+        return {
+            name: i18n.t('severity.' + key),
+            class: 'severity-' + (key === 'notClassified' ? 'not-classified' : key)
         };
-        return severities[severity] || severities['0'];
     }
 
     formatDateTime(timestamp) {
-        return new Date(timestamp * 1000).toLocaleString('zh-CN', {
+        return new Date(timestamp * 1000).toLocaleString(i18n.locale, {
             year: 'numeric',
             month: '2-digit',
             day: '2-digit',
@@ -895,10 +862,9 @@ class ZabbixAPI {
 
     getAvailabilityText(available) {
         switch (available) {
-            case '0': return '未知';
-            case '1': return '可用';
-            case '2': return '不可用';
-            default: return '未知';
+            case '1': return i18n.t('common.available');
+            case '2': return i18n.t('common.unavailable');
+            default: return i18n.t('common.unknown');
         }
     }
 
@@ -1028,7 +994,7 @@ class ZabbixAPI {
                 // 如果没有主要接口，但主机是启用状态，也认为有问题
                 if (interfaces.length === 0 && host.status === '0') {
                     isAvailable = false;
-                    unavailableInterfaces.push('无接口');
+                    unavailableInterfaces.push(i18n.t('common.noInterface'));
                 }
 
                 // 只有当接口状态为"不可用"(2)时才认为是监控失效
@@ -1131,9 +1097,9 @@ class ZabbixAPI {
                     ...problem,
                     hosts: trigger?.hosts || [],
                     hostId: host ? host.hostid : null,
-                    hostName: host ? (host.name || host.host) : '未知主机',
+                    hostName: (host?.name || host?.host) || i18n.t('common.unknownHost'),
                     hostIp: hostInterface ? (hostInterface.ip || hostInterface.dns) : '--',
-                    name: problem.name || (trigger ? trigger.description : '未知问题')
+                    name: problem.name || trigger?.description || i18n.t('common.unknownProblem')
                 };
             };
 

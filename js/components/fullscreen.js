@@ -228,13 +228,9 @@ class FullscreenManager {
         if (this.fullscreenBtn) {
             const icon = this.fullscreenBtn.querySelector('i');
             if (icon) {
-                if (this.isFullscreen) {
-                    icon.className = 'fas fa-compress';
-                    this.fullscreenBtn.title = '退出全屏';
-                } else {
-                    icon.className = 'fas fa-expand';
-                    this.fullscreenBtn.title = '全屏显示';
-                }
+                icon.className = this.isFullscreen ? 'fas fa-compress' : 'fas fa-expand';
+                this.fullscreenBtn.title = i18n.t(this.isFullscreen ? 'common.exitFullscreen' : 'common.fullscreen');
+                this.fullscreenBtn.setAttribute('aria-label', this.fullscreenBtn.title);
             }
         }
     }

@@ -164,7 +164,7 @@
     color: #722ed1;
 }
 
-.data-card-3 .data-content { flex: 1; position: relative; z-index: 1; }
+.data-card-3 .data-content { flex: 1; min-width: 0; position: relative; z-index: 1; text-align: right; }
 .data-card-3 .data-label { font-size: 12px; color: #a0a0a0; margin-bottom: 4px; }
 .data-card-3 .data-value { font-size: 24px; font-weight: 700; color: #ffffff; line-height: 1.2; }
 
@@ -295,4 +295,8 @@
 @media (max-width: 1200px) {
     .main-grid-3 { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(3, 1fr); }
     .top-data-section-3 { grid-template-columns: repeat(3, 1fr); }
+}
+
+@media (max-width: 768px) {
+    .top-data-section-3 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
 }

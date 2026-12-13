@@ -109,26 +109,7 @@ class Charts {
             }
             const chart = echarts.init(container);
             
-            // 获取当前语言
-            const currentLang = (typeof i18n !== 'undefined' && i18n.currentLang) ? i18n.currentLang : 'zh';
-            
-            // 严重性颜色映射（支持中英文）
-            const colors = {
-                // 中文
-                '未分类': '#97A0AF',
-                '信息': '#7499FF',
-                '警告': '#FFC859',
-                '一般严重': '#FFA059',
-                '严重': '#E97659',
-                '灾难': '#E45959',
-                // 英文
-                'Not classified': '#97A0AF',
-                'Information': '#7499FF',
-                'Warning': '#FFC859',
-                'Average': '#FFA059',
-                'High': '#E97659',
-                'Disaster': '#E45959'
-            };
+            const colors = ['#97A0AF', '#7499FF', '#FFC859', '#FFA059', '#E97659', '#E45959'];
 
             const option = {
                 title: {
@@ -147,7 +128,7 @@ class Charts {
                     }
                 },
                 series: [{
-                    name: currentLang === 'en' ? 'Alert Level' : '告警等级',
+                    name: i18n.t('common.alertLevel'),
                     type: 'pie',
                     radius: ['40%', '70%'],
                     center: ['40%', '50%'],
@@ -171,7 +152,7 @@ class Charts {
                         name: item.name,
                         value: item.value,
                         itemStyle: {
-                            color: colors[item.name] || '#97A0AF'
+                            color: colors[item.severity] || colors[0]
                         }
                     }))
                 }]
@@ -207,4 +188,4 @@ window.addEventListener('load', () => {
         });
         resizeObserver.observe(dashboard);
     }
-}); 
+});

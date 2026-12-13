@@ -44,17 +44,6 @@ class BaseDashboard {
         if (titleKey) {
             document.title = i18n.t(titleKey);
         }
-        const elements = document.querySelectorAll('[data-i18n]');
-        elements.forEach(element => {
-            const key = element.getAttribute('data-i18n');
-            if (key) {
-                if (element.tagName === 'INPUT' && element.type === 'submit') {
-                    element.value = i18n.t(key);
-                } else {
-                    element.textContent = i18n.t(key);
-                }
-            }
-        });
     }
 
     /**
@@ -80,8 +69,7 @@ class BaseDashboard {
     updateLastRefreshTime(refreshTimeElementId, fallbackI18nKey, bottomRefreshElementId) {
         setTimeout(() => {
             const now = new Date();
-            const locale = (typeof i18n !== 'undefined' && i18n.currentLang === 'en') ? 'en-US' : 'zh-CN';
-            const timeString = now.toLocaleTimeString(locale, {
+            const timeString = now.toLocaleTimeString(i18n.locale, {
                 hour: '2-digit',
                 minute: '2-digit',
                 second: '2-digit',
@@ -94,7 +82,7 @@ class BaseDashboard {
             } else if (fallbackI18nKey) {
                 const el = document.getElementById('lastRefreshTime');
                 if (el) {
-                    el.textContent = i18n.t(fallbackI18nKey).replace('{time}', timeString);
+                    el.textContent = i18n.t(fallbackI18nKey, { time: timeString });
                 }
             }
 
@@ -111,8 +99,7 @@ class BaseDashboard {
             if (bottomRefreshElementId) {
                 const bottomEl = document.getElementById(bottomRefreshElementId);
                 if (bottomEl) {
-                    const template = i18n.t(fallbackI18nKey) || '最后刷新: {time}';
-                    bottomEl.textContent = template.replace('{time}', timeString);
+                    bottomEl.textContent = i18n.t(fallbackI18nKey || 'settings.messages.lastRefresh', { time: timeString });
                 }
             }
         }, 100);

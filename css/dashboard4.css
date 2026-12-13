@@ -113,6 +113,7 @@
     flex-shrink: 0;
 }
 
+.data-card-4 .card-info { flex: 1; min-width: 0; text-align: right; }
 .data-card-4 .card-info .card-value { font-size: 22px; font-weight: 700; line-height: 1.2; color: #fff; }
 .data-card-4 .card-info .card-label { font-size: 11px; color: rgba(255, 255, 255, 0.5); margin-top: 2px; }
 
@@ -223,4 +224,8 @@
     .chart-group-bar { grid-column: auto; grid-row: auto; }
     .chart-top-problems { grid-column: auto; grid-row: auto; }
     .chart-event-feed { grid-column: auto; grid-row: auto; }
+}
+
+@media (max-width: 768px) {
+    .data-cards-4 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
 }

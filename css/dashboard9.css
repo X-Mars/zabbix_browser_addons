@@ -1,0 +1,10 @@
+/* Zabbix 服务端健康：莓红 */
+.dashboard9-page {
+    --wall-bg: #291922;
+    --wall-panel: #392531;
+    --wall-line: #634050;
+    --wall-muted: #d8bfcc;
+    --wall-accent: #f7a5c1;
+    --wall-series-alt: #f9ca85;
+    --wall-focus-width: 1.45fr;
+}

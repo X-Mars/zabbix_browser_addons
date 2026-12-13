@@ -27,7 +27,6 @@ class Settings {
 
             this.container = modal;
             this.initI18n();
-            document.title = i18n.t('pageTitle.settings');
 
             const closeBtn = modal.querySelector('#closeModal');
             const overlay = modal.querySelector('.modal-overlay');
@@ -162,27 +161,7 @@ class Settings {
     }
 
     initI18n() {
-        if (this.container) {
-            this.container.querySelectorAll('[data-i18n]').forEach(element => {
-                const key = element.getAttribute('data-i18n');
-                element.textContent = i18n.t(key);
-            });
-
-            const select = this.container.querySelector('#refreshInterval');
-            if (select) {
-                const intervals = {
-                    '5000': i18n.t('settings.intervals.5s'),
-                    '30000': i18n.t('settings.intervals.30s'),
-                    '60000': i18n.t('settings.intervals.1m'),
-                    '300000': i18n.t('settings.intervals.5m'),
-                    '600000': i18n.t('settings.intervals.10m'),
-                    '1800000': i18n.t('settings.intervals.30m')
-                };
-                Array.from(select.options).forEach(option => {
-                    option.textContent = intervals[option.value] || option.textContent;
-                });
-            }
-        }
+        if (this.container) i18n.apply(this.container);
     }
 
     async initFormEvents(modal) {
@@ -286,14 +265,10 @@ class Settings {
     }
 
     showErrorDialog(error) {
-        const title = (typeof i18n !== 'undefined' && i18n.t) ? (i18n.t('settings.messages.errorTitle') || '连接测试失败') : '连接测试失败';
-        const msg = (error && error.message) ? error.message : String(error);
-        const suggestions = [
-            '请检查 Zabbix API URL 是否正确（确保含有 api_jsonrpc.php）',
-            '确认 API Token/用户名密码正确且没有过期',
-            '检查浏览器网络或代理设置，确保可访问 Zabbix 服务器',
-            '如启用了防火墙或 CORS，请查看服务端日志并允许请求'
-        ];
+        const title = i18n.t('settings.messages.errorTitle');
+        const msg = error?.message || String(error);
+        const suggestions = ['checkUrl', 'checkToken', 'checkNetwork', 'checkServer']
+            .map(key => i18n.t('settings.messages.' + key));
 
         const overlay = document.createElement('div');
         overlay.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,0.45);z-index:10002;display:flex;align-items:center;justify-content:center;padding:20px;';
@@ -310,7 +285,7 @@ class Settings {
         p.textContent = msg;
 
         const sugTitle = document.createElement('div');
-        sugTitle.textContent = '可能的原因与解决建议：';
+        sugTitle.textContent = i18n.t('settings.messages.errorSuggestions');
         sugTitle.style.fontWeight = '600';
         sugTitle.style.margin = '8px 0';
 
@@ -326,22 +301,22 @@ class Settings {
         btnRow.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;margin-top:16px;';
 
         const copyBtn = document.createElement('button');
-        copyBtn.textContent = '复制错误详情';
+        copyBtn.textContent = i18n.t('settings.messages.copyError');
         copyBtn.className = 'btn btn-secondary';
         copyBtn.style.padding = '8px 12px';
         copyBtn.addEventListener('click', () => {
             const text = `Error: ${msg}\n\nStack:\n${error && error.stack ? error.stack : ''}`;
             try {
                 navigator.clipboard.writeText(text);
-                copyBtn.textContent = '已复制';
-                setTimeout(() => copyBtn.textContent = '复制错误详情', 2000);
+                copyBtn.textContent = i18n.t('settings.messages.copied');
+                setTimeout(() => copyBtn.textContent = i18n.t('settings.messages.copyError'), 2000);
             } catch (e) {
                 console.error('Copy failed', e);
             }
         });
 
         const closeBtn = document.createElement('button');
-        closeBtn.textContent = '关闭';
+        closeBtn.textContent = i18n.t('common.close');
         closeBtn.className = 'btn btn-primary';
         closeBtn.style.padding = '8px 12px';
         closeBtn.addEventListener('click', () => document.body.removeChild(overlay));
@@ -433,14 +408,14 @@ window.initializeSettingsForm = async function() {
             url = url.replace(/\/+$/, '');
             url = `${url}/api_jsonrpc.php`;
             apiUrl.value = url;
-            showSettingsTip('API URL 已自动补全', 'success');
+            showSettingsTip(i18n.t('settings.messages.apiUrlAutoComplete'), 'success');
         }
     }
 
     async function handleTestConnection() {
         const originalText = testBtn.textContent;
         testBtn.disabled = true;
-        testBtn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> 测试中...`;
+        testBtn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> ${i18n.t('settings.messages.testing')}`;
 
         try {
             const api = new ZabbixAPI(apiUrl.value.trim(), apiToken.value.trim());
@@ -448,7 +423,7 @@ window.initializeSettingsForm = async function() {
 
             testBtn.style.backgroundColor = '#67C23A';
             testBtn.style.color = 'white';
-            testBtn.innerHTML = `<i class="fas fa-check"></i> 连接成功`;
+            testBtn.innerHTML = `<i class="fas fa-check"></i> ${i18n.t('settings.messages.connectionSuccess')}`;
 
             setTimeout(() => {
                 testBtn.style.backgroundColor = '';
@@ -459,7 +434,7 @@ window.initializeSettingsForm = async function() {
         } catch (error) {
             testBtn.style.backgroundColor = '#F56C6C';
             testBtn.style.color = 'white';
-            testBtn.innerHTML = `<i class="fas fa-times"></i> 连接失败`;
+            testBtn.innerHTML = `<i class="fas fa-times"></i> ${i18n.t('settings.messages.connectionFailed')}`;
 
             setTimeout(() => {
                 testBtn.style.backgroundColor = '';
@@ -494,11 +469,11 @@ window.initializeSettingsForm = async function() {
                 });
             });
 
-            showSettingsTip('设置已保存', 'success');
+            showSettingsTip(i18n.t('settings.messages.settingsSaved'), 'success');
             setTimeout(() => { closeSettingsModal(); }, 1000);
         } catch (error) {
             console.error('Failed to save settings:', error);
-            showSettingsTip('保存失败: ' + error.message, 'error');
+            showSettingsTip(i18n.t('settings.messages.saveError', { error: error.message }), 'error');
         }
     }
 

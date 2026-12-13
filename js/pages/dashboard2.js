@@ -496,7 +496,7 @@ class ResourceMonitoringDashboard extends BaseDashboard {
             // 根据数据类型进行比较
             let comparison = 0;
             if (typeof aValue === 'string' && typeof bValue === 'string') {
-                comparison = aValue.localeCompare(bValue, 'zh-CN', { numeric: true });
+                comparison = aValue.localeCompare(bValue, i18n.locale, { numeric: true });
             } else {
                 comparison = aValue - bValue;
             }
@@ -645,8 +645,8 @@ class ResourceMonitoringDashboard extends BaseDashboard {
             topIssuesSection.innerHTML = `
                 <div class="section-title">
                     <i class="fas fa-exclamation-triangle"></i>
-                    TOP ${topIssueHosts.length} 问题主机
-                    <small class="sort-info">(按${this.getSortFieldDisplayName()}排序)</small>
+                    ${i18n.t('dashboard2.issueHosts', { count: topIssueHosts.length })}
+                    <small class="sort-info">(${i18n.t('dashboard2.sortedBy', { field: this.getSortFieldDisplayName() })})</small>
                 </div>
             `;
             
@@ -841,7 +841,7 @@ class ResourceMonitoringDashboard extends BaseDashboard {
                     formatter: function(params) {
                         if (!params.length) return '';
                         const time = new Date(params[0].value[0]);
-                        const timeStr = time.toLocaleString('zh-CN', {
+                        const timeStr = time.toLocaleString(i18n.locale, {
                             month: '2-digit',
                             day: '2-digit',
                             hour: '2-digit',
@@ -1184,7 +1184,7 @@ class ResourceMonitoringDashboard extends BaseDashboard {
                     textStyle: { color: '#fff' },
                     formatter: function(params) {
                         if (params.length === 0) return '';
-                        const time = new Date(params[0].axisValue).toLocaleString();
+                        const time = new Date(params[0].axisValue).toLocaleString(i18n.locale);
                         let result = `<div style="font-weight: bold; margin-bottom: 8px;">${time}</div>`;
                         params.forEach(param => {
                             const value = param.value[1];
@@ -1563,7 +1563,7 @@ class ResourceMonitoringDashboard extends BaseDashboard {
 
         aggregatedSeries.push(
             {
-                name: `平均CPU使用率 (${allHostsData.length}台主机)`,
+                name: i18n.t('dashboard2.averageCpu', { count: allHostsData.length }),
                 type: 'line',
                 data: avgData,
                 smooth: true,
@@ -1580,14 +1580,14 @@ class ResourceMonitoringDashboard extends BaseDashboard {
                 }
             },
             {
-                name: '最大CPU使用率',
+                name: i18n.t('dashboard2.maxCpu'),
                 type: 'line',
                 data: maxData,
                 smooth: true,
                 lineStyle: { color: '#ff4444', width: 2, type: 'dashed' }
             },
             {
-                name: '最小CPU使用率',
+                name: i18n.t('dashboard2.minCpu'),
                 type: 'line',
                 data: minData,
                 smooth: true,
@@ -1774,7 +1774,7 @@ class ResourceMonitoringDashboard extends BaseDashboard {
                 
                 if (count > 0) {
                     data.push({
-                        name: `${range.name} (${count}台主机)`,
+                        name: i18n.t('dashboard2.rangeCount', { range: range.name, count }),
                         value: count,
                         itemStyle: { color: range.color },
                         emphasis: {
@@ -1817,7 +1817,7 @@ class ResourceMonitoringDashboard extends BaseDashboard {
                 
                 if (count > 0) {
                     data.push({
-                        name: `${range.name} (${count}台)`,
+                        name: i18n.t('dashboard2.rangeCount', { range: range.name, count }),
                         value: count,
                         itemStyle: { color: range.color }
                     });
@@ -1895,7 +1895,7 @@ class ResourceMonitoringDashboard extends BaseDashboard {
                 
                 if (count > 0) {
                     data.push({
-                        name: `${range.name} (${count}台主机)`,
+                        name: i18n.t('dashboard2.rangeCount', { range: range.name, count }),
                         value: count,
                         itemStyle: { color: range.color },
                         emphasis: {
@@ -1938,7 +1938,7 @@ class ResourceMonitoringDashboard extends BaseDashboard {
                 
                 if (count > 0) {
                     data.push({
-                        name: `${range.name} (${count}台)`,
+                        name: i18n.t('dashboard2.rangeCount', { range: range.name, count }),
                         value: count,
                         itemStyle: { color: range.color }
                     });
@@ -2001,7 +2001,7 @@ class ResourceMonitoringDashboard extends BaseDashboard {
             if (aggregatedHistory.length > 0) {
                 aggregatedHistory.forEach(point => allTimeStamps.add(point.time));
                 allHistoryData.unshift({ 
-                    host: { name: `平均内存 (${topHosts.length}台主机)` }, 
+                    host: { name: i18n.t('dashboard2.averageMemory', { count: topHosts.length }) },
                     history: aggregatedHistory, 
                     index: -1,
                     isAggregated: true 
@@ -2133,7 +2133,7 @@ class ResourceMonitoringDashboard extends BaseDashboard {
 
         aggregatedSeries.push(
             {
-                name: `平均内存使用率 (${allHostsData.length}台主机)`,
+                name: i18n.t('dashboard2.averageMemory', { count: allHostsData.length }),
                 type: 'line',
                 data: avgData,
                 smooth: true,
@@ -2150,14 +2150,14 @@ class ResourceMonitoringDashboard extends BaseDashboard {
                 }
             },
             {
-                name: '最大内存使用率',
+                name: i18n.t('dashboard2.maxMemory'),
                 type: 'line',
                 data: maxData,
                 smooth: true,
                 lineStyle: { color: '#ff6347', width: 2, type: 'dashed' }
             },
             {
-                name: '最小内存使用率',
+                name: i18n.t('dashboard2.minMemory'),
                 type: 'line',
                 data: minData,
                 smooth: true,
@@ -2216,7 +2216,7 @@ class ResourceMonitoringDashboard extends BaseDashboard {
                 <div class="error-state" style="grid-column: 1 / -1; min-height: 400px;">
                     <i class="fas fa-exclamation-triangle"></i>
                     <div class="error-message">${message}</div>
-                    <div class="error-detail">请检查Zabbix连接设置或刷新页面重试</div>
+                    <div class="error-detail">${i18n.t('dashboard2.retryConnection')}</div>
                 </div>
             `;
         }

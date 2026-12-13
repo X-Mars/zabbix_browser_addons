@@ -9,6 +9,7 @@ This is a Chrome/Edge browser extension for the Zabbix monitoring system, provid
 - Quick access to Zabbix monitoring data
 - Real-time alert notifications
 - Monitoring data visualization
+- Five screens under the big-screen menu read official template items visible to the API token: ICMP reachability, filesystem capacity, network interfaces, MySQL instances, and Zabbix server health. Existing linked templates with collected data work automatically.
 - Multi-language support (English/Chinese)
 - Compatible environments: Zabbix 6.0.48, Zabbix 7.0.21, Zabbix 7.4.6
 
@@ -55,5 +56,15 @@ This is a Chrome/Edge browser extension for the Zabbix monitoring system, provid
 - Alert List: Show latest alert information
 - Data Charts: Visualize monitoring data
 - Settings Center: Personalization options
+
+### Interface language
+
+The extension follows the browser interface language automatically. Chinese locales use the Simplified Chinese catalog, and English locales use the English catalog. If the browser interface language is unsupported, the extension tries the browser’s preferred languages in order and falls back to English. Reopen the extension page after changing the browser language.
+
+To add a language, register a catalog using the existing keys in `js/core/locales.js` (for example, `fr` or `pt-BR`) and add the extension description and toolbar tooltip in `_locales/<locale>/messages.json`. Missing interface strings fall back to English individually.
+
+### Automated packaging and releases
+
+Every push to `main` runs the tests and uploads `zabbix_browser_addons-v<version>.zip` to the workflow run's Artifacts. The version comes from `manifest.json`. When it increases compared with the previous `main` revision, the workflow also attaches the ZIP to the corresponding GitHub Release.
 
 ## Project Structure

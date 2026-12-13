@@ -17,7 +17,7 @@
 
         <div class="dashboard-screen">
             <!-- 全屏按钮 -->
-            <button id="fullscreenBtn" class="fullscreen-btn" title="全屏显示">
+            <button id="fullscreenBtn" class="fullscreen-btn" title="全屏显示" data-i18n-title="common.fullscreen" data-i18n-aria-label="common.fullscreen">
                 <i class="fas fa-expand"></i>
             </button>
             
@@ -110,7 +110,7 @@
                                 <table class="pending-alerts-table">
                                     <thead>
                                         <tr>
-                                            <th><i class="fas fa-clock"></i> <span data-i18n="time">时间</span></th>
+                                            <th><i class="fas fa-clock"></i> <span data-i18n="timeLabel">时间</span></th>
                                             <th><i class="fas fa-network-wired"></i> <span data-i18n="ipAddress">IP地址</span></th>
                                             <th><i class="fas fa-server"></i> <span data-i18n="dashboard1.tableHeaders.hostname">主机名</span></th>
                                             <th><i class="fas fa-exclamation-circle"></i> <span data-i18n="dashboard1.tableHeaders.alert">问题</span></th>
@@ -135,6 +135,7 @@
     <!-- 设置对话框容器 -->
     <div id="settingsContainer"></div>
 
+    <script src="js/core/locales.js"></script>
     <script src="js/core/i18n.js"></script>
     <script src="js/core/utils.js"></script>
     <script src="js/core/api.js"></script>
@@ -145,4 +146,4 @@
     <script src="js/pages/dashboard1.js"></script>
     <script src="js/pages/main.js"></script>
 </body>
-</html> 
+</html>

@@ -133,7 +133,7 @@ class AvailabilityDashboard extends BaseDashboard {
         for (let i = 6; i >= 0; i--) {
             const d = new Date(now);
             d.setDate(d.getDate() - i);
-            days.push(d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }));
+            days.push(d.toLocaleDateString(i18n.locale, { month: 'short', day: 'numeric' }));
             // 用 YYYY-MM-DD 精确匹配日历日期
             dayDateStrings.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
         }
@@ -169,12 +169,6 @@ class AvailabilityDashboard extends BaseDashboard {
 
         const maxVal = Math.max(1, ...heatData.map(d => d[2]));
 
-        const lang = (typeof i18n !== 'undefined' && i18n.currentLang) ? i18n.currentLang : 'zh';
-        const severityLabels = {
-            zh: { '5': '灾难', '4': '严重', '3': '一般', '2': '警告', '1': '信息' },
-            en: { '5': 'Disaster', '4': 'High', '3': 'Average', '2': 'Warning', '1': 'Information' }
-        };
-        const sevLabels = severityLabels[lang] || severityLabels.zh;
         const severityColors = { '5': '#ff4d4f', '4': '#ff7a45', '3': '#ffa940', '2': '#ffc53d', '1': '#73d13d' };
 
         chart.setOption({
@@ -194,11 +188,11 @@ class AvailabilityDashboard extends BaseDashboard {
                         if (count > 0) {
                             html += `<div style="display:flex;align-items:center;gap:6px;margin:2px 0">` +
                                 `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${severityColors[s]}"></span>` +
-                                `${sevLabels[s]}: <b>${count}</b></div>`;
+                                `${i18n.t('severity.' + ZABBIX_SEVERITY_KEYS[s])}: <b>${count}</b></div>`;
                         }
                     });
                     if (total === 0) {
-                        html += `<div style="color:#888">${i18n.t('dashboard4.noEvents') || '暂无事件'}</div>`;
+                        html += `<div style="color:#888">${i18n.t('dashboard4.noEvents')}</div>`;
                     }
                     return html;
                 }
@@ -250,12 +244,7 @@ class AvailabilityDashboard extends BaseDashboard {
         const chart = echarts.init(container);
         this.charts.radar = chart;
 
-        const severityLabels = {
-            zh: ['信息', '警告', '一般', '严重', '灾难'],
-            en: ['Info', 'Warning', 'Average', 'High', 'Disaster']
-        };
-        const lang = (typeof i18n !== 'undefined' && i18n.currentLang) ? i18n.currentLang : 'zh';
-        const labels = severityLabels[lang] || severityLabels.zh;
+        const labels = ZABBIX_SEVERITY_KEYS.slice(1).map(key => i18n.t('severity.' + key));
 
         // 使用已过滤的活动问题统计各级别数量（避免延迟）
         const counts = [0, 0, 0, 0, 0]; // severity 1-5
@@ -294,7 +283,7 @@ class AvailabilityDashboard extends BaseDashboard {
                 type: 'radar',
                 data: [{
                     value: counts,
-                    name: i18n.t('dashboard4.alertCount') || '告警',
+                    name: i18n.t('dashboard4.alertCount'),
                     areaStyle: { color: 'rgba(255,170,0,0.2)' },
                     lineStyle: { color: '#ffaa00', width: 2 },
                     itemStyle: { color: '#ffaa00' },
@@ -443,7 +432,7 @@ class AvailabilityDashboard extends BaseDashboard {
         this.charts.availability = chart;
 
         const trend = this.getAvailabilityTrend();
-        const hours = trend.map(({ start }) => new Date(start).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }));
+        const hours = trend.map(({ start }) => new Date(start).toLocaleTimeString(i18n.locale, { hour: '2-digit', minute: '2-digit' }));
 
         chart.setOption({
             tooltip: {
@@ -503,7 +492,7 @@ class AvailabilityDashboard extends BaseDashboard {
 
         if (stats && stats.activeProblems) {
             stats.activeProblems.forEach(p => {
-                const name = p.hostName || '未知主机';
+                const name = p.hostName || i18n.t('common.unknownHost');
                 hostProblemCount[name] = (hostProblemCount[name] || 0) + 1;
             });
         }
@@ -585,7 +574,7 @@ class AvailabilityDashboard extends BaseDashboard {
                     events.push({
                         type: 'problem',
                         severity: p.severity || '2',
-                        name: p.name || 'Unknown',
+                        name: p.name || i18n.t('common.unknownProblem'),
                         hostName: p.hostName || '',
                         clock: clock
                     });
@@ -601,7 +590,7 @@ class AvailabilityDashboard extends BaseDashboard {
                     events.push({
                         type: 'resolved',
                         severity: p.severity || '0',
-                        name: p.name || (i18n.t('dashboard4.resolved') || '已恢复'),
+                        name: p.name || (i18n.t('dashboard4.resolved')),
                         hostName: p.hostName || '',
                         clock: clock
                     });
@@ -613,16 +602,16 @@ class AvailabilityDashboard extends BaseDashboard {
         events = events.slice(0, 50);
 
         if (events.length === 0) {
-            container.innerHTML = `<div class="no-events">${i18n.t('dashboard4.noEvents') || '暂无事件'}</div>`;
+            container.innerHTML = `<div class="no-events">${i18n.t('dashboard4.noEvents')}</div>`;
             return;
         }
 
         const buildItems = (evts) => evts.map(event => {
             const time = new Date(event.clock * 1000);
-            const timeStr = time.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-            const dateStr = time.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+            const timeStr = time.toLocaleTimeString(i18n.locale, { hour: '2-digit', minute: '2-digit' });
+            const dateStr = time.toLocaleDateString(i18n.locale, { month: 'short', day: 'numeric' });
             const severityClass = event.type === 'resolved' ? 'resolved' : this.getSeverityClass(event.severity);
-            const resolvedTag = event.type === 'resolved' ? `<span style="color:#8c8c8c;font-size:9px;margin-left:4px">[${i18n.t('dashboard4.resolved') || '已恢复'}]</span>` : '';
+            const resolvedTag = event.type === 'resolved' ? `<span style="color:#8c8c8c;font-size:9px;margin-left:4px">[${i18n.t('dashboard4.resolved')}]</span>` : '';
 
             return `
                 <div class="event-item">

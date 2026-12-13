@@ -192,7 +192,7 @@ class DashboardScreen extends BaseDashboard {
             // 总告警数量 = 活动告警 + 已恢复告警
             const totalAlertsInSlot = activeAlertsInSlot + resolvedAlertsInSlot;
             
-            timeSlots.push(slotTime.toLocaleDateString(i18n.currentLang === 'zh' ? 'zh-CN' : 'en-US', { 
+            timeSlots.push(slotTime.toLocaleDateString(i18n.locale, {
                 month: '2-digit', 
                 day: '2-digit' 
             }));
@@ -353,7 +353,7 @@ class DashboardScreen extends BaseDashboard {
             // 总告警数量 = 活动告警 + 已恢复告警
             const totalAlertsInSlot = activeAlertsInSlot + resolvedAlertsInSlot;
             
-            timeSlots.push(slotTime.toLocaleDateString(i18n.currentLang === 'zh' ? 'zh-CN' : 'en-US', { 
+            timeSlots.push(slotTime.toLocaleDateString(i18n.locale, {
                 month: '2-digit', 
                 day: '2-digit' 
             }));
@@ -524,11 +524,11 @@ class DashboardScreen extends BaseDashboard {
             
             let timeText = '';
             if (timeDiff < 60) {
-                timeText = i18n.t('dashboard1.timeFormat.minutesAgo').replace('{minutes}', timeDiff);
+                timeText = i18n.t('dashboard1.timeFormat.minutesAgo', { minutes: timeDiff });
             } else if (timeDiff < 1440) {
-                timeText = i18n.t('dashboard1.timeFormat.hoursAgo').replace('{hours}', Math.floor(timeDiff / 60));
+                timeText = i18n.t('dashboard1.timeFormat.hoursAgo', { hours: Math.floor(timeDiff / 60) });
             } else {
-                timeText = i18n.t('dashboard1.timeFormat.daysAgo').replace('{days}', Math.floor(timeDiff / 1440));
+                timeText = i18n.t('dashboard1.timeFormat.daysAgo', { days: Math.floor(timeDiff / 1440) });
             }
             
             // 获取严重性文本和颜色
@@ -552,7 +552,7 @@ class DashboardScreen extends BaseDashboard {
             
             const row = document.createElement('tr');
             row.innerHTML = `
-                <td style="color: #a0aec0; font-size: 12px;">${alertTime.toLocaleString(i18n.currentLang === 'zh' ? 'zh-CN' : 'en-US', {
+                <td style="color: #a0aec0; font-size: 12px;">${alertTime.toLocaleString(i18n.locale, {
                     month: '2-digit',
                     day: '2-digit',
                     hour: '2-digit',
