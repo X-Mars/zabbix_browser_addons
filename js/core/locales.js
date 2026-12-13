@@ -191,6 +191,9 @@ const translations = {
         // 设置对话框
         'settings': {
             'title': '设置',
+            'description': '配置 Zabbix 连接参数',
+            'showToken': '显示 API Token',
+            'hideToken': '隐藏 API Token',
             'apiUrl': 'ZABBIX API URL:',
             'apiToken': 'ZABBIX API TOKEN:',
             'refreshInterval': '刷新间隔:',
@@ -628,6 +631,9 @@ const translations = {
         // Settings dialog
         'settings': {
             'title': 'Settings',
+            'description': 'Configure Zabbix connection parameters',
+            'showToken': 'Show API token',
+            'hideToken': 'Hide API token',
             'apiUrl': 'ZABBIX API URL:',
             'apiToken': 'ZABBIX API TOKEN:',
             'refreshInterval': 'Refresh Interval:',

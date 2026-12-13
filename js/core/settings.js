@@ -367,40 +367,32 @@ window.initializeSettingsForm = async function() {
     const modal = document.getElementById('settingsModal');
     if (!modal) return;
 
+    const apiUrl = modal.querySelector('#apiUrl');
+    const apiToken = modal.querySelector('#apiToken');
+    const refreshInterval = modal.querySelector('#refreshInterval');
+
     try {
         const result = await new Promise((resolve) => {
             chrome.storage.sync.get(['apiUrl', 'apiToken', 'refreshInterval'], resolve);
         });
 
-        const apiUrl = modal.querySelector('#apiUrl');
-        const apiToken = modal.querySelector('#apiToken');
-        const refreshInterval = modal.querySelector('#refreshInterval');
-
-        if (apiUrl && result.apiUrl) apiUrl.value = result.apiUrl;
-        if (apiToken && result.apiToken) apiToken.value = atob(result.apiToken);
-        if (refreshInterval && result.refreshInterval) refreshInterval.value = result.refreshInterval;
+        apiUrl.value = result.apiUrl || '';
+        apiToken.value = result.apiToken ? atob(result.apiToken) : '';
+        refreshInterval.value = result.refreshInterval || '300000';
+        if (!refreshInterval.value) refreshInterval.value = '300000';
     } catch (error) {
         console.error('Failed to load settings:', error);
     }
 
+    // 打开弹窗时更新保存的配置，表单事件只需绑定一次。
+    if (modal.dataset.settingsFormBound) return;
+    modal.dataset.settingsFormBound = 'true';
+
     const testBtn = modal.querySelector('#testConnection');
     const saveBtn = modal.querySelector('#saveSettings');
-    const apiUrl = modal.querySelector('#apiUrl');
-    const apiToken = modal.querySelector('#apiToken');
-    const refreshInterval = modal.querySelector('#refreshInterval');
-
-    if (apiUrl) {
-        apiUrl.removeEventListener('blur', handleApiUrlBlur);
-        apiUrl.addEventListener('blur', handleApiUrlBlur);
-    }
-    if (testBtn) {
-        testBtn.removeEventListener('click', handleTestConnection);
-        testBtn.addEventListener('click', handleTestConnection);
-    }
-    if (saveBtn) {
-        saveBtn.removeEventListener('click', handleSaveSettings);
-        saveBtn.addEventListener('click', handleSaveSettings);
-    }
+    apiUrl.addEventListener('blur', handleApiUrlBlur);
+    testBtn.addEventListener('click', handleTestConnection);
+    saveBtn.addEventListener('click', handleSaveSettings);
 
     function handleApiUrlBlur() {
         let url = apiUrl.value.trim();
